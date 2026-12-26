@@ -1,0 +1,5 @@
+# Normalize line endings: LF in the repo and in checkouts, on every OS, so
+# Prettier and gofmt see the same bytes everywhere.
+* text=auto eol=lf
+*.png binary
+*.ico binary

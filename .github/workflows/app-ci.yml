@@ -1,0 +1,67 @@
+name: "App CI (reusable)"
+
+# Lints and tests a SimpleStack app: Go backend in backend/, Vite frontend in
+# frontend/, CDK app in infra/, repo-wide scripts in the root package.json.
+#
+#   jobs:
+#     ci:
+#       uses: XyoDev/SimpleStack/.github/workflows/app-ci.yml@v0.1.0
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: "22"
+      lint:
+        description: Run `npm run lint` (ESLint, Prettier, gofmt + go vet).
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm --prefix frontend ci
+          npm --prefix infra ci
+
+      - name: Lint
+        if: inputs.lint
+        run: npm run lint
+
+      - name: Backend - vet + test
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Frontend - typecheck + test
+        working-directory: frontend
+        run: |
+          npx tsc --noEmit
+          npm test
+
+      - name: Infra - typecheck
+        working-directory: infra
+        run: npm run build

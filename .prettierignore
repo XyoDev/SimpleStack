@@ -1,0 +1,9 @@
+# Generated or vendored: never formatted.
+**/node_modules
+**/dist
+**/coverage
+**/cdk.out
+**/package-lock.json
+**/*.tsbuildinfo
+# Written by CDK at synth (context lookups); gitignored.
+**/cdk.context.json

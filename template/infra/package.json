@@ -1,0 +1,29 @@
+{
+	"name": "simpleapp-infra",
+	"version": "0.1.0",
+	"private": true,
+	"scripts": {
+		"build": "tsc --noEmit",
+		"lint": "eslint . && prettier --check . --ignore-path ../.prettierignore",
+		"format": "prettier --write . --ignore-path ../.prettierignore",
+		"synth": "cdk synth",
+		"cdk": "cdk"
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@types/node": "^22.20.8",
+		"aws-cdk": "2.1150.0",
+		"eslint": "^10.17.0",
+		"eslint-config-prettier": "^10.2.0",
+		"globals": "^17.15.0",
+		"prettier": "3.10.3",
+		"tsx": "^4.23.16",
+		"typescript": "~5.9.3",
+		"typescript-eslint": "^8.76.0"
+	},
+	"dependencies": {
+		"aws-cdk-lib": "2.279.0",
+		"constructs": "^10.8.1",
+		"simplestack": "file:../.."
+	}
+}

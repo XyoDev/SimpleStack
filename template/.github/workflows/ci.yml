@@ -1,0 +1,15 @@
+name: "CI"
+
+# Lint and test every part on each pull request, with SimpleStack's reusable
+# workflow. Pin the same tag as the simplestack dependency in package.json.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: XyoDev/SimpleStack/.github/workflows/app-ci.yml@v0.1.0

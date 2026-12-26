@@ -1,0 +1,31 @@
+name: "Deploy"
+
+# Tests, then builds and deploys every stack, with SimpleStack's reusable
+# workflows. Started by hand (Actions -> Deploy -> Run workflow); add a push
+# trigger to deploy main automatically. Pin the same tag as the simplestack
+# dependency in package.json.
+#
+# Needs a repository secret PROD_DEPLOY_ROLE: the ARN of an IAM role this
+# repository can assume through GitHub OIDC, allowed to deploy CDK stacks.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: XyoDev/SimpleStack/.github/workflows/app-ci.yml@v0.1.0
+
+  deploy:
+    needs: ci
+    uses: XyoDev/SimpleStack/.github/workflows/app-deploy.yml@v0.1.0
+    with:
+      environment: Production
+    secrets:
+      deploy-role: ${{ secrets.PROD_DEPLOY_ROLE }}

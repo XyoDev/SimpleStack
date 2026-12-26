@@ -1,0 +1,90 @@
+name: "App deploy (reusable)"
+
+# Builds and deploys every stack of a SimpleStack app with CDK
+# (`simplestack-deploy`). CDK builds the Go backend and the Vite frontend
+# during synth, with the toolchains set up here (no Docker needed).
+#
+# The caller grants `id-token: write` and passes an IAM role ARN the
+# repository can assume through GitHub OIDC:
+#
+#   permissions:
+#     id-token: write
+#     contents: read
+#   jobs:
+#     ci:
+#       uses: XyoDev/SimpleStack/.github/workflows/app-ci.yml@v0.1.0
+#     deploy:
+#       needs: ci
+#       uses: XyoDev/SimpleStack/.github/workflows/app-deploy.yml@v0.1.0
+#       with:
+#         environment: Production
+#       secrets:
+#         deploy-role: ${{ secrets.PROD_DEPLOY_ROLE }}
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment of the deploy job (protection rules, secrets).
+        type: string
+        default: Production
+      env-name:
+        description: Settings file to deploy with, env/<env-name>.env.
+        type: string
+        default: prod
+      aws-region:
+        type: string
+        default: us-east-1
+      node-version:
+        type: string
+        default: "22"
+    secrets:
+      deploy-role:
+        description: ARN of the IAM role to assume with OIDC.
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Toolchains for CDK's local bundling (no Docker needed in CI).
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm --prefix infra ci
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5.1.1
+        with:
+          aws-region: ${{ inputs.aws-region }}
+          role-to-assume: ${{ secrets.deploy-role }}
+          role-session-name: OIDCSession
+
+      - name: Build + deploy (CDK)
+        run: npx simplestack-deploy
+        shell: bash
+        env:
+          ENV_NAME: ${{ inputs.env-name }}
+          # PR head SHA when run from a pull request, so the deployed version
+          # matches the commit under review.
+          VERSION: ${{ github.event.pull_request.head.sha || github.sha }}

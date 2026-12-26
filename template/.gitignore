@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+backend/dist/
+frontend/dist/
+coverage/
+infra/cdk.out/
+infra/cdk.context.json
+*.tsbuildinfo
+
+# Go
+*.exe
+*.test
+*.out
+go.work
+go.work.sum
+
+# Local data and secrets: never committed.
+.env
+.env.*
+env/local.env
+*.db
+*.db-shm
+*.db-wal
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/

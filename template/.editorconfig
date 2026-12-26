@@ -1,0 +1,20 @@
+# Editor defaults for every file; Prettier also reads this.
+# Code is indented with tabs, shown 4 columns wide.
+root = true
+
+[*]
+charset = utf-8
+indent_style = tab
+indent_size = 4
+tab_width = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# YAML can't use tabs.
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# Markdown uses trailing spaces for line breaks.
+[*.md]
+trim_trailing_whitespace = false

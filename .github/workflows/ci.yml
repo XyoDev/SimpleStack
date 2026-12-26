@@ -1,0 +1,81 @@
+name: "CI"
+
+# SimpleStack's own checks: the library (Go module, CDK library, edge
+# functions, presets) and the template app built against it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - name: Lint (ESLint, Prettier, gofmt + go vet)
+        run: npm run lint
+      - name: Typecheck the CDK library
+        run: npm run typecheck
+      - name: Test (edge functions, CDK library, Go module)
+        run: npm test
+
+  template:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: template
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: template/backend/go.mod
+          cache-dependency-path: |
+            go/go.sum
+            template/backend/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: |
+          npm ci
+          npm --prefix frontend ci
+          npm --prefix infra ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Backend - vet + test
+        working-directory: template/backend
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Frontend - typecheck, test, build
+        working-directory: template/frontend
+        run: |
+          npm test
+          npm run build
+
+      - name: Infra - typecheck + synth
+        working-directory: template/infra
+        run: |
+          npm run build
+          npx cdk synth --quiet

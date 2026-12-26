@@ -1,0 +1,22 @@
+{
+	"name": "simpleapp",
+	"private": true,
+	"description": "Repo-wide scripts, plus the Prettier version and config VS Code formats with. Run `npm ci` here and in frontend/ and infra/.",
+	"scripts": {
+		"dev": "simplestack-dev",
+		"lint": "npm run lint:frontend && npm run lint:infra && npm run lint:backend",
+		"lint:frontend": "npm --prefix frontend run lint",
+		"lint:infra": "npm --prefix infra run lint",
+		"lint:backend": "simplestack-lint-go backend",
+		"format": "npm run format:frontend && npm run format:infra && npm run format:backend",
+		"format:frontend": "npm --prefix frontend run format",
+		"format:infra": "npm --prefix infra run format",
+		"format:backend": "gofmt -w backend",
+		"test": "cd backend && go test ./... && cd ../frontend && npm test",
+		"deploy": "simplestack-deploy"
+	},
+	"devDependencies": {
+		"prettier": "3.10.3",
+		"simplestack": "file:.."
+	}
+}

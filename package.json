@@ -1,0 +1,116 @@
+{
+	"name": "simplestack",
+	"version": "0.1.0",
+	"description": "Shared build, deploy and editor setup for Go + TypeScript apps on AWS (CDK, Cognito, CloudFront, Lambda).",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/XyoDev/SimpleStack.git"
+	},
+	"engines": {
+		"node": ">=22"
+	},
+	"exports": {
+		"./package.json": "./package.json",
+		"./prettier": "./prettier/config.json",
+		"./eslint/react": "./eslint/react.mjs",
+		"./eslint/node": "./eslint/node.mjs",
+		"./tsconfig/react.json": "./tsconfig/react.json",
+		"./tsconfig/node.json": "./tsconfig/node.json",
+		"./vite": {
+			"types": "./vite/index.d.mts",
+			"default": "./vite/index.mjs"
+		},
+		"./cdk": "./cdk/index.ts"
+	},
+	"bin": {
+		"simplestack-dev": "bin/dev.mjs",
+		"simplestack-lint-go": "bin/lint-go.mjs",
+		"simplestack-deploy": "bin/deploy.sh"
+	},
+	"files": [
+		"bin",
+		"cdk/*.ts",
+		"!cdk/*.test.ts",
+		"edge/*.js",
+		"edge/*.d.ts",
+		"!edge/*.test.js",
+		"eslint",
+		"prettier",
+		"tsconfig",
+		"vite"
+	],
+	"scripts": {
+		"lint": "npm run lint:js && npm run lint:go",
+		"lint:js": "eslint . && prettier --check .",
+		"lint:go": "node bin/lint-go.mjs go",
+		"format": "prettier --write . && gofmt -w go template/backend",
+		"typecheck": "tsc -p .",
+		"test": "npm run test:edge && npm run test:cdk && npm run test:go",
+		"test:edge": "node --test \"edge/*.test.js\"",
+		"test:cdk": "node --import tsx --test \"cdk/*.test.ts\"",
+		"test:go": "cd go && go test ./...",
+		"create": "node scripts/create.mjs",
+		"template:install": "node scripts/template-install.mjs"
+	},
+	"peerDependencies": {
+		"@eslint/js": ">=10",
+		"aws-cdk-lib": "^2.279.0",
+		"constructs": "^10.8.1",
+		"eslint": ">=10",
+		"eslint-config-prettier": ">=10",
+		"eslint-plugin-react-hooks": ">=7",
+		"eslint-plugin-react-refresh": ">=0.5",
+		"globals": ">=17",
+		"prettier": "^3",
+		"typescript-eslint": ">=8",
+		"vite": ">=8"
+	},
+	"peerDependenciesMeta": {
+		"@eslint/js": {
+			"optional": true
+		},
+		"aws-cdk-lib": {
+			"optional": true
+		},
+		"constructs": {
+			"optional": true
+		},
+		"eslint": {
+			"optional": true
+		},
+		"eslint-config-prettier": {
+			"optional": true
+		},
+		"eslint-plugin-react-hooks": {
+			"optional": true
+		},
+		"eslint-plugin-react-refresh": {
+			"optional": true
+		},
+		"globals": {
+			"optional": true
+		},
+		"prettier": {
+			"optional": true
+		},
+		"typescript-eslint": {
+			"optional": true
+		},
+		"vite": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@types/node": "^22.20.8",
+		"aws-cdk-lib": "2.279.0",
+		"constructs": "^10.8.1",
+		"eslint": "^10.17.0",
+		"eslint-config-prettier": "^10.2.0",
+		"globals": "^17.15.0",
+		"prettier": "3.10.3",
+		"tsx": "^4.23.16",
+		"typescript": "~5.9.3",
+		"typescript-eslint": "^8.76.0"
+	}
+}

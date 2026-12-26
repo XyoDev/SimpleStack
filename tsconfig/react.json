@@ -1,0 +1,18 @@
+{
+	"$schema": "https://json.schemastore.org/tsconfig",
+	"//": "Vite + React frontend. Extend it and set include: { \"extends\": \"simplestack/tsconfig/react.json\", \"include\": [\"src\", \"vite.config.ts\"] }",
+	"compilerOptions": {
+		"target": "ES2022",
+		"useDefineForClassFields": true,
+		"lib": ["DOM", "DOM.Iterable", "ES2022"],
+		"skipLibCheck": true,
+		"strict": true,
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"resolveJsonModule": true,
+		"isolatedModules": true,
+		"noEmit": true,
+		"jsx": "react-jsx",
+		"types": ["vite/client", "node"]
+	}
+}

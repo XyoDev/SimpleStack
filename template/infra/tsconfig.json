@@ -1,0 +1,5 @@
+{
+	"extends": "simplestack/tsconfig/node.json",
+	"include": ["bin", "lib"],
+	"exclude": ["node_modules", "cdk.out"]
+}
