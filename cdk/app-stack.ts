@@ -10,6 +10,7 @@ import * as route53 from "aws-cdk-lib/aws-route53";
 import * as targets from "aws-cdk-lib/aws-route53-targets";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
+import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import { Construct } from "constructs";
 import type { BaseStack } from "./base-stack";
 import { edgeAuthBundle, siteRequestCode } from "./edge";
@@ -82,6 +83,21 @@ export interface AppStackProps extends cdk.StackProps {
 		durable?: boolean;
 		/** Extra environment variables for the API function. */
 		environment?: Record<string, string>;
+		/**
+		 * Keeps callers from skipping CloudFront (and its Lambda@Edge token
+		 * check) by calling the public Function URL directly. CloudFront sends
+		 * a generated secret (Secrets Manager) in the X-Origin-Verify header.
+		 *
+		 *   "send"     CloudFront adds the header; the API doesn't check it.
+		 *   "require"  also sets ORIGIN_VERIFY_SECRET on the API, and
+		 *              lambdarun.Handler then answers 403 without the header.
+		 *
+		 * Turn it on with "send", deploy, then switch to "require": a
+		 * distribution change takes minutes to reach every edge location, so
+		 * requiring the header in the same deploy refuses API calls until it
+		 * has. A new app can start with "require".
+		 */
+		originSecret?: "send" | "require";
 	};
 	site?: {
 		/** Extra /config.json fields; pass the same to localConfig({ extra }) in vite.config.ts. */
@@ -194,6 +210,27 @@ export class AppStack extends cdk.Stack {
 		const fnUrl = this.apiAlias.addFunctionUrl({
 			authType: lambda.FunctionUrlAuthType.NONE,
 		});
+
+		// Origin secret: the Function URL can't sit behind CloudFront's origin
+		// access control (it would replace the Authorization header that
+		// carries the user's token), so a shared secret proves a request came
+		// through CloudFront. Both resolve it at deploy time with a dynamic
+		// reference; it is never in the template.
+		let originHeaders: Record<string, string> | undefined;
+		if (props.api?.originSecret) {
+			const secret = new secretsmanager.Secret(this, "OriginSecret", {
+				description: `${this.stackName}: header CloudFront sends to the API (X-Origin-Verify)`,
+				generateSecretString: {
+					excludePunctuation: true,
+					passwordLength: 48,
+				},
+				removalPolicy: cdk.RemovalPolicy.DESTROY,
+			});
+			const value = secret.secretValue.unsafeUnwrap();
+			originHeaders = { "X-Origin-Verify": value };
+			if (props.api.originSecret === "require")
+				this.api.addEnvironment("ORIGIN_VERIFY_SECRET", value);
+		}
 
 		// ---- Edge auth (Lambda@Edge) ---------------------------------------
 		const edgeAuth = new cloudfront.experimental.EdgeFunction(
@@ -335,7 +372,9 @@ export class AppStack extends cdk.Stack {
 			},
 			additionalBehaviors: {
 				[`${API_PREFIX}/*`]: {
-					origin: new origins.FunctionUrlOrigin(fnUrl),
+					origin: new origins.FunctionUrlOrigin(fnUrl, {
+						customHeaders: originHeaders,
+					}),
 					viewerProtocolPolicy:
 						cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
 					allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,

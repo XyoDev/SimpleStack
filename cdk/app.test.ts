@@ -249,3 +249,43 @@ test("durable API gets a durable config", () => {
 	);
 	assert.ok(fn.Properties.DurableConfig, "DurableConfig is set");
 });
+
+test("originSecret: CloudFront sends the header; require also sets the API env", () => {
+	const synth = (originSecret?: "send" | "require") => {
+		const rootDir = fakeRepo({ APP_NAME: "Demo", ...IDS });
+		const { appStack } = createSimpleApp({
+			rootDir,
+			...noBundling,
+			appProps: () => ({ api: { originSecret } }),
+		});
+		return Template.fromStack(appStack!);
+	};
+	const originHeaders = (t: Template) => {
+		const [dist] = Object.values(
+			t.findResources("AWS::CloudFront::Distribution"),
+		);
+		const api = dist.Properties.DistributionConfig.Origins.find(
+			(o: { CustomOriginConfig?: unknown }) => o.CustomOriginConfig,
+		);
+		return api.OriginCustomHeaders ?? [];
+	};
+
+	const off = synth();
+	off.resourceCountIs("AWS::SecretsManager::Secret", 0);
+	assert.deepEqual(originHeaders(off), []);
+	assert.equal(lambdaEnv(off).ORIGIN_VERIFY_SECRET, undefined);
+
+	const send = synth("send");
+	send.resourceCountIs("AWS::SecretsManager::Secret", 1);
+	const [header] = originHeaders(send);
+	assert.equal(header.HeaderName, "X-Origin-Verify");
+	// A dynamic reference, resolved at deploy: the value isn't in the template.
+	assert.match(JSON.stringify(header.HeaderValue), /resolve:secretsmanager/);
+	assert.equal(lambdaEnv(send).ORIGIN_VERIFY_SECRET, undefined);
+
+	const require = synth("require");
+	assert.deepEqual(
+		lambdaEnv(require).ORIGIN_VERIFY_SECRET,
+		originHeaders(require)[0].HeaderValue,
+	);
+});
