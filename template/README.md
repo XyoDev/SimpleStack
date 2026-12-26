@@ -10,7 +10,7 @@ env/       Settings: prod.env (committed), local.env (yours, git-ignored)
 ```
 
 In AWS: CloudFront serves the site from S3 and sends `/api/*` through a
-Lambda@Edge token check to the Go Lambda. Sign-in uses the Cognito hosted UI.
+Lambda@Edge token check to the Go Lambda. Sign-in uses Cognito managed login.
 Data is in DynamoDB; locally it's SQLite.
 
 ## Requirements

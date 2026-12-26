@@ -66,7 +66,10 @@ test("only the Base stack until the Cognito IDs are set", () => {
 	base.resourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
 	base.hasResourceProperties("AWS::Cognito::UserPoolDomain", {
 		Domain: "demo-dev",
+		// Managed login: needed for the frontend's prompt=login.
+		ManagedLoginVersion: 2,
 	});
+	base.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
 });
 
 test("Google sign-in adds the IdP with email_verified mapped", () => {

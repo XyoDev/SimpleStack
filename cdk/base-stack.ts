@@ -80,6 +80,11 @@ export class BaseStack extends cdk.Stack {
 
 		const domain = this.userPool.addDomain("Domain", {
 			cognitoDomain: { domainPrefix: props.cognitoDomainPrefix },
+			// Managed login, not the classic hosted UI: only managed login
+			// honors the `prompt` the frontend sends, which makes signing in
+			// after signing out ask again instead of reusing the old session.
+			managedLoginVersion:
+				cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
 		});
 		this.cognitoDomainUrl = domain.baseUrl();
 
@@ -116,6 +121,14 @@ export class BaseStack extends cdk.Stack {
 			refreshTokenValidity: cdk.Duration.days(30),
 		});
 		if (google) this.userPoolClient.node.addDependency(google);
+
+		// Managed login shows an error page for a client without branding;
+		// this is Cognito's default look.
+		new cognito.CfnManagedLoginBranding(this, "WebClientBranding", {
+			userPoolId: this.userPool.userPoolId,
+			clientId: this.userPoolClient.userPoolClientId,
+			useCognitoProvidedValues: true,
+		});
 
 		new cdk.CfnOutput(this, "UserPoolId", {
 			value: this.userPool.userPoolId,

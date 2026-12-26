@@ -8,7 +8,7 @@ Every app built on it has the same shape:
 ```
 <domain>  ->  CloudFront  ->  /*      S3 site bucket (Vite build + /config.json)
                           ->  /api/*  Lambda@Edge (Cognito JWT check)  ->  Go Lambda (Gin)
-Sign-in: Cognito hosted UI (email/password, optional Google)
+Sign-in: Cognito managed login (email/password, optional Google)
 Data:    DynamoDB in AWS, SQLite locally
 ```
 
@@ -57,7 +57,7 @@ You can use it two ways:
 ### CDK library
 
 `createSimpleApp({ rootDir })` reads `env/prod.env` and defines two stacks,
-`<APP_NAME>-Base` (Cognito user pool, optional Google IdP, hosted UI, web
+`<APP_NAME>-Base` (Cognito user pool, optional Google IdP, managed login, web
 client) and `<APP_NAME>-App` (Go Lambda on a Function URL, Lambda@Edge auth,
 S3 site, CloudFront, optional custom domain with certificate and DNS). The Go
 backend and Vite frontend are built during synth with local toolchains, or in

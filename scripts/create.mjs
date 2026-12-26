@@ -70,11 +70,28 @@ const SKIP_FILES = [
 ];
 
 const NPM_DEP = `github:XyoDev/SimpleStack#${ref}`;
+// SimpleStack's own exports that contain "SimpleApp": renaming them would
+// import names the library doesn't have (createMyApp in place of
+// createSimpleApp).
+const LIBRARY_NAMES = ["createSimpleApp", "SimpleAppOptions"];
+// Split on them (the capture keeps them, at odd indices) and rename the rest.
+const LIBRARY_NAME = new RegExp(`\\b(${LIBRARY_NAMES.join("|")})\\b`);
+function renameApp(text) {
+	return text
+		.split(LIBRARY_NAME)
+		.map((part, i) =>
+			i % 2
+				? part
+				: part
+						.replaceAll("SimpleApp", name)
+						.replaceAll("simpleapp", slug),
+		)
+		.join("");
+}
 function rewrite(rel, text) {
-	let out = text
-		.replaceAll("example.com/simpleapp/backend", `${goModule}/backend`)
-		.replaceAll("SimpleApp", name)
-		.replaceAll("simpleapp", slug)
+	let out = renameApp(
+		text.replaceAll("example.com/simpleapp/backend", `${goModule}/backend`),
+	)
 		.replace(/"simplestack": "file:[./]+"/g, `"simplestack": "${NPM_DEP}"`)
 		.replace(
 			/(XyoDev\/SimpleStack\/\.github\/workflows\/[\w.-]+@)[\w./-]+/g,
@@ -90,9 +107,14 @@ function rewrite(rel, text) {
 				/^replace github\.com\/XyoDev\/SimpleStack\/go => .*\n\n?/m,
 				"",
 			)
+			// A tag is pinned here. For a branch or commit there is no version
+			// to write (Go would need its pseudo-version), so the requirement
+			// is dropped and the printed `go get ...@<ref>` adds it.
 			.replace(
-				/(github\.com\/XyoDev\/SimpleStack\/go) v0\.0\.0/,
-				`$1 ${goVersion ?? "v0.0.0"}`,
+				/\n\tgithub\.com\/XyoDev\/SimpleStack\/go v0\.0\.0\n/,
+				goVersion
+					? `\n\tgithub.com/XyoDev/SimpleStack/go ${goVersion}\n`
+					: "\n",
 			);
 	}
 	return out;
@@ -128,8 +150,8 @@ console.log(`Created ${name} in ${dest} (${files} files), on SimpleStack ${ref}.
 Next:
   cd ${path.relative(process.cwd(), dest) || "."}
   git init
-  npm install && npm --prefix frontend install && npm --prefix infra install
-  cd backend && go get github.com/XyoDev/SimpleStack/go@${goVersion ?? ref} && go mod tidy && cd ..
+  npm install && cd frontend && npm install && cd ../infra && npm install && cd ..
+  cd backend && go get github.com/XyoDev/SimpleStack/go@${ref} && go mod tidy && cd ..
   cp env/local.env.example env/local.env
 
 Then follow README.md: first deploy, then \`npm run dev\`.`);
