@@ -38,6 +38,11 @@ Sign-in needs the Cognito user pool, so deploy before running locally.
    This creates the App stack.
 5. Without a custom domain, copy the printed `APP_URL` into `env/prod.env` and
    deploy once more, so Cognito accepts the site as a callback URL.
+6. Optional, with a custom domain: set `AUTH_DOMAIN_NAME` (for example
+   `auth.<DOMAIN_NAME>`) and deploy, to move sign-in off amazoncognito.com.
+   Copy the new `COGNITO_DOMAIN` it prints into `env/prod.env` and deploy
+   again. For Google, add `https://<AUTH_DOMAIN_NAME>/oauth2/idpresponse` as a
+   redirect URI.
 
 Commit `env/prod.env`: it holds IDs, not secrets.
 

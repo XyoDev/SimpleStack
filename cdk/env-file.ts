@@ -21,6 +21,12 @@ export interface EnvSettings {
 	domainName?: string;
 	/** Its Route 53 hosted zone ID; looked up from domainName when unset. */
 	hostedZoneId?: string;
+	/**
+	 * AUTH_DOMAIN_NAME: custom sign-in domain in DOMAIN_NAME's zone, such as
+	 * auth.example.com. Empty: sign-in stays on the amazoncognito.com prefix
+	 * domain.
+	 */
+	authDomainName?: string;
 	/** Any key in the file, for app-specific settings. Empty values are undefined. */
 	get(key: string): string | undefined;
 }
@@ -42,6 +48,9 @@ export function loadEnvFile(file: string): EnvSettings {
 		appUrl: get("APP_URL"),
 		domainName: get("DOMAIN_NAME")?.toLowerCase().replace(/\.$/, ""),
 		hostedZoneId: get("HOSTED_ZONE_ID"),
+		authDomainName: get("AUTH_DOMAIN_NAME")
+			?.toLowerCase()
+			.replace(/\.$/, ""),
 		get,
 	};
 }

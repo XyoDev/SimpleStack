@@ -1,5 +1,8 @@
 import * as cdk from "aws-cdk-lib";
+import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cognito from "aws-cdk-lib/aws-cognito";
+import * as route53 from "aws-cdk-lib/aws-route53";
+import * as targets from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
 
 export interface BaseStackProps extends cdk.StackProps {
@@ -17,11 +20,19 @@ export interface BaseStackProps extends cdk.StackProps {
 	appUrl?: string;
 	/** Extra callback/logout URLs. http://localhost:5173/ (vite dev) is always included. */
 	extraCallbackUrls?: string[];
+	/**
+	 * Sign-in domain on the site's domain (for example auth.<DOMAIN_NAME>), so
+	 * Google's account chooser names it rather than an amazoncognito.com name.
+	 * Its zone is the site's hosted zone (hostedZoneId skips the lookup).
+	 * Cognito only accepts it once the parent domain has an A record: the App
+	 * stack's apex record, so on a brand-new domain deploy without it first.
+	 */
+	authDomain?: { name: string; zoneName: string; hostedZoneId?: string };
 }
 
 /**
  * Long-lived resources the App stack depends on: the Cognito user pool, its
- * Google IdP (optional) and hosted UI domain, and the web app client.
+ * Google IdP (optional) and sign-in domains, and the web app client.
  *
  * Deployed first, because the Lambda@Edge authorizer in the App stack needs
  * the concrete user pool ID baked into its code (no env vars at the edge);
@@ -87,6 +98,41 @@ export class BaseStack extends cdk.Stack {
 				cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
 		});
 		this.cognitoDomainUrl = domain.baseUrl();
+
+		// Custom sign-in domain. The prefix domain above stays: a pool can have
+		// one of each, and keeping it means Google's old redirect URI
+		// (<prefix domain>/oauth2/idpresponse) keeps working. The certificate
+		// must be in us-east-1 (Cognito serves the domain from a CloudFront
+		// distribution), where this stack is. DNS validation adds its CNAME to
+		// the zone automatically.
+		if (props.authDomain) {
+			const { name, zoneName, hostedZoneId } = props.authDomain;
+			const zone = hostedZoneId
+				? route53.HostedZone.fromHostedZoneAttributes(this, "Zone", {
+						hostedZoneId,
+						zoneName,
+					})
+				: route53.HostedZone.fromLookup(this, "Zone", {
+						domainName: zoneName,
+					});
+			const certificate = new acm.Certificate(this, "AuthCertificate", {
+				domainName: name,
+				validation: acm.CertificateValidation.fromDns(zone),
+			});
+			const authDomain = this.userPool.addDomain("AuthDomain", {
+				customDomain: { domainName: name, certificate },
+				managedLoginVersion:
+					cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
+			});
+			new route53.ARecord(this, "AuthDomainA", {
+				zone,
+				recordName: name,
+				target: route53.RecordTarget.fromAlias(
+					new targets.UserPoolDomainTarget(authDomain),
+				),
+			});
+			this.cognitoDomainUrl = authDomain.baseUrl();
+		}
 
 		// Public SPA client (PKCE, no secret).
 		// Lives here rather than in the App stack to avoid a cycle:

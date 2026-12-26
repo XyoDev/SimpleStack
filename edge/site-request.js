@@ -4,8 +4,10 @@
 //  - Any host other than CANONICAL_HOST (www.<domain>, the *.cloudfront.net
 //    name) gets a 301 to the canonical host, keeping path and query. Sign-in
 //    only works there: it's the URL registered as the Cognito callback.
-//    Paths in REDIRECT_EXEMPT are served on every host instead (for example a
-//    service worker script, which browsers refuse to follow through a redirect).
+//    Paths in REDIRECT_EXEMPT are served there instead, from the path they map
+//    to: a service worker script, for example, which browsers refuse to
+//    follow through a redirect, or a stand-in such as a worker that removes
+//    itself.
 //  - Client-side routes (/home, /login: no "." in the path) are rewritten to
 //    /index.html, without a distribution-wide 403/404 error page that would
 //    also mask API errors.
@@ -13,7 +15,7 @@
 // CANONICAL_HOST and REDIRECT_EXEMPT are filled in at synth
 // (site-request-loader.js). Empty CANONICAL_HOST: no redirect.
 var CANONICAL_HOST = "";
-var REDIRECT_EXEMPT = [];
+var REDIRECT_EXEMPT = {};
 
 function queryString(qs) {
 	var parts = [];
@@ -32,11 +34,11 @@ function queryString(qs) {
 function handler(event) {
 	var req = event.request;
 	var host = req.headers.host ? req.headers.host.value.toLowerCase() : "";
-	if (
-		CANONICAL_HOST &&
-		host !== CANONICAL_HOST &&
-		REDIRECT_EXEMPT.indexOf(req.uri) === -1
-	) {
+	if (CANONICAL_HOST && host !== CANONICAL_HOST) {
+		if (Object.prototype.hasOwnProperty.call(REDIRECT_EXEMPT, req.uri)) {
+			req.uri = REDIRECT_EXEMPT[req.uri];
+			return req;
+		}
 		return {
 			statusCode: 301,
 			statusDescription: "Moved Permanently",

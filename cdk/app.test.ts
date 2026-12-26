@@ -84,6 +84,47 @@ test("Google sign-in adds the IdP with email_verified mapped", () => {
 	);
 });
 
+test("AUTH_DOMAIN_NAME adds a custom sign-in domain next to the prefix one", () => {
+	const rootDir = fakeRepo({
+		APP_NAME: "Demo",
+		DOMAIN_NAME: "example.com",
+		HOSTED_ZONE_ID: "Z123",
+		AUTH_DOMAIN_NAME: "auth.example.com",
+	});
+	const { base } = createSimpleApp({ rootDir, ...noBundling });
+	const t = Template.fromStack(base);
+	t.resourceCountIs("AWS::Cognito::UserPoolDomain", 2);
+	t.hasResourceProperties("AWS::Cognito::UserPoolDomain", {
+		Domain: "auth.example.com",
+		ManagedLoginVersion: 2,
+	});
+	t.hasResourceProperties("AWS::CertificateManager::Certificate", {
+		DomainName: "auth.example.com",
+	});
+	t.hasResourceProperties("AWS::Route53::RecordSet", {
+		Name: "auth.example.com.",
+		Type: "A",
+		HostedZoneId: "Z123",
+	});
+	// The CognitoDomain output (COGNITO_DOMAIN) is the custom domain.
+	const url = JSON.stringify(t.findOutputs("CognitoDomain"));
+	assert.match(url, /AuthDomain/);
+	assert.doesNotMatch(url, /amazoncognito/);
+});
+
+test("AUTH_DOMAIN_NAME must be under DOMAIN_NAME", () => {
+	for (const env of <Record<string, string>[]>[
+		{ AUTH_DOMAIN_NAME: "auth.example.com" },
+		{ DOMAIN_NAME: "example.com", AUTH_DOMAIN_NAME: "auth.other.com" },
+	]) {
+		const rootDir = fakeRepo({ APP_NAME: "Demo", ...env });
+		assert.throws(
+			() => createSimpleApp({ rootDir, ...noBundling }),
+			/AUTH_DOMAIN_NAME/,
+		);
+	}
+});
+
 test("App stack: API env, edge config, site function", () => {
 	const rootDir = fakeRepo({
 		APP_NAME: "Demo",
@@ -114,7 +155,7 @@ test("App stack: API env, edge config, site function", () => {
 	const [cfFn] = Object.values(t.findResources("AWS::CloudFront::Function"));
 	const code: string = cfFn.Properties.FunctionCode;
 	assert.match(code, /var CANONICAL_HOST = "example.com";/);
-	assert.match(code, /var REDIRECT_EXEMPT = \["\/sw.js"\];/);
+	assert.match(code, /var REDIRECT_EXEMPT = \{"\/sw.js":"\/sw.js"\};/);
 
 	t.hasResourceProperties("AWS::CloudFront::Distribution", {
 		DistributionConfig: { Aliases: ["example.com", "www.example.com"] },

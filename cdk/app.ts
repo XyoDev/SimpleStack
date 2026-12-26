@@ -43,7 +43,7 @@ export interface SimpleApp {
  * stack (Go API, site, CloudFront), named <APP_NAME>-Base and <APP_NAME>-App.
  *
  * Settings come from env/prod.env (APP_NAME, Cognito IDs, Google client ID,
- * domain, app URL), so a deploy needs no parameters: `npx cdk deploy --all`.
+ * domain, sign-in domain, app URL), so a deploy needs no parameters: `npx cdk deploy --all`.
  *
  * Optional context (-c key=value):
  *   env                     env file to use, default "prod" (env/prod.env)
@@ -83,6 +83,16 @@ export function createSimpleApp(options: SimpleAppOptions): SimpleApp {
 		region: "us-east-1",
 	};
 
+	const { authDomainName, domainName } = settings;
+	if (
+		authDomainName &&
+		!(domainName && authDomainName.endsWith(`.${domainName}`))
+	) {
+		throw new Error(
+			`env/${envName}.env: AUTH_DOMAIN_NAME (${authDomainName}) must be a subdomain of DOMAIN_NAME (${domainName ?? "unset"})`,
+		);
+	}
+
 	const baseProps: BaseStackProps = {
 		env,
 		googleClientId: settings.googleClientId,
@@ -92,6 +102,14 @@ export function createSimpleApp(options: SimpleAppOptions): SimpleApp {
 			ctx("cognitoDomainPrefix") ??
 			`${slug}-${process.env.CDK_DEFAULT_ACCOUNT ?? "dev"}`,
 		appUrl,
+		authDomain:
+			authDomainName && domainName
+				? {
+						name: authDomainName,
+						zoneName: domainName,
+						hostedZoneId: settings.hostedZoneId,
+					}
+				: undefined,
 	};
 	const baseId = `${appName}-Base`;
 	const base = options.createBaseStack

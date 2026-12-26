@@ -79,10 +79,28 @@ test("serves redirect-exempt paths on every host", () => {
 	);
 });
 
+test("serves mapped paths from another file on other hosts only", () => {
+	const handler = siteRequestHandler("example.com", {
+		"/sw.js": "/sw-remove.js",
+	});
+	assert.equal(
+		handler(request("/sw.js", "www.example.com")).uri,
+		"/sw-remove.js",
+	);
+	assert.equal(handler(request("/sw.js", "example.com")).uri, "/sw.js");
+	assert.equal(
+		handler(request("/constructor", "www.example.com")).statusCode,
+		301,
+	);
+});
+
 test("rejects unsafe values before they reach the function source", () => {
 	assert.throws(() => siteRequestHandler('evil";alert(1)//'));
 	assert.throws(() => siteRequestHandler("example.com", ['/a"];x()//']));
 	assert.throws(() => siteRequestHandler("example.com", ["no-slash"]));
+	assert.throws(() =>
+		siteRequestHandler("example.com", { "/sw.js": '/x"};y()//' }),
+	);
 });
 
 test("a request without a Host header is redirected, not served", () => {

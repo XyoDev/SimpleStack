@@ -90,8 +90,12 @@ export interface AppStackProps extends cdk.StackProps {
 		frameSources?: string[];
 		/** Replaces DEFAULT_CSP (frame-src from frameSources is still added). */
 		contentSecurityPolicy?: string[];
-		/** Paths served on every host without the canonical-host redirect. */
-		redirectExemptPaths?: string[];
+		/**
+		 * Paths served on every host without the canonical-host redirect. A
+		 * map serves another file on the other hosts: { "/sw.js":
+		 * "/sw-remove.js" } gives them a worker that removes itself.
+		 */
+		redirectExemptPaths?: string[] | Record<string, string>;
 		/** Extra paths to invalidate on each deploy, besides /, /index.html and /config.json. */
 		invalidationPaths?: string[];
 	};
