@@ -27,7 +27,7 @@ export type Health = {
 	runtime: string;
 };
 
-// Created on first request: the base URL comes from runtime config.
+// Created on first request: the base URL comes from /config.json.
 let rawBaseQuery: ReturnType<typeof fetchBaseQuery> | undefined;
 const baseQuery = () =>
 	(rawBaseQuery ??= fetchBaseQuery({
@@ -41,8 +41,7 @@ const baseQuery = () =>
 		},
 	}));
 
-// On 401 (from Lambda@Edge or the Go middleware), refresh the Cognito session
-// once and retry.
+// On a 401, refresh the session once and retry.
 const authenticatedBaseQuery: BaseQueryFn<
 	string | FetchArgs,
 	unknown,
@@ -75,7 +74,6 @@ export const api = createApi({
 		}),
 		signup: build.mutation<
 			ApiUser,
-			// No userId: the backend takes it from the verified token.
 			{ token: string; authProvider: AuthProvider }
 		>({
 			query: (body) => ({ url: "/signup", method: "POST", body }),

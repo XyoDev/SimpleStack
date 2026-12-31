@@ -1,12 +1,7 @@
 name: "Deploy"
 
-# Tests, then builds and deploys every stack, with SimpleStack's reusable
-# workflows. Started by hand (Actions -> Deploy -> Run workflow); add a push
-# trigger to deploy main automatically. Pin the same tag as the simplestack
-# dependency in package.json.
-#
-# Needs a repository secret PROD_DEPLOY_ROLE: the ARN of an IAM role this
-# repository can assume through GitHub OIDC, allowed to deploy CDK stacks.
+# Pin the same SimpleStack tag as package.json. Add a push trigger to deploy
+# main automatically.
 on:
   workflow_dispatch:
 

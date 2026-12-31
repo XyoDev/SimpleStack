@@ -1,13 +1,6 @@
-// Package auth verifies Cognito and Google ID tokens.
-//
-// Cognito ID tokens (tokenUse "id", audience = app client ID) protect every
-// authenticated route, and Google ID tokens are accepted on /signup and
-// /login when authProvider is "google" (see package accounts).
-//
-// In AWS, the Lambda@Edge function (SimpleStack's edge/auth.js) has already rejected
-// requests without a valid Cognito token before they reach the Lambda. The
-// backend still verifies, so the local server and a directly-hit Function URL
-// are protected the same way.
+// Package auth verifies Cognito and Google ID tokens. Lambda@Edge already
+// checks them in AWS; checking again covers the local server and direct calls
+// to the Function URL.
 package auth
 
 import (
@@ -32,13 +25,10 @@ const (
 
 var ErrNotConfigured = errors.New("auth provider not configured")
 
-// ErrEmailNotVerified means the token's email_verified claim is missing or
-// false. For Google sign-in through Cognito, the user pool must map Google's
-// email_verified attribute, or every such token fails with this.
+// For Google users, the user pool must map email_verified.
 var ErrEmailNotVerified = errors.New("invalid token: email not verified")
 
-// flexBool is a JWT boolean claim that some issuers send as the string
-// "true" or "false". Anything other than true or "true" reads as false.
+// flexBool accepts true or "true": some issuers send a string.
 type flexBool bool
 
 func (b *flexBool) UnmarshalJSON(data []byte) error {
@@ -57,7 +47,6 @@ func (b *flexBool) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Identity is the subset of token claims the app uses.
 type Identity struct {
 	Subject   string
 	Email     string
@@ -78,14 +67,12 @@ type idClaims struct {
 	TokenUse      string   `json:"token_use"`
 }
 
-// jwksVerifier validates RS256 ID tokens against a JWKS endpoint. The JWKS is
-// fetched lazily so a cold start (or a local server without network) does not
-// fail at boot; a failed fetch is retried on the next request.
+// The JWKS is fetched on first use, so startup works without network.
 type jwksVerifier struct {
 	jwksURL  string
 	issuers  []string
 	audience string
-	tokenUse string // "" to skip the check (Google tokens have no token_use)
+	tokenUse string // "" skips the check: Google tokens have no token_use
 
 	mu sync.Mutex
 	kf keyfunc.Keyfunc
@@ -97,8 +84,7 @@ func (v *jwksVerifier) keyfunc() (keyfunc.Keyfunc, error) {
 	if v.kf != nil {
 		return v.kf, nil
 	}
-	// Background context: keyfunc keeps refreshing the JWKS for the life of
-	// the process, so it must not be tied to a single request.
+	// Not the request's context: keyfunc refreshes for the life of the process.
 	kf, err := keyfunc.NewDefaultCtx(context.Background(), []string{v.jwksURL})
 	if err != nil {
 		return nil, fmt.Errorf("load jwks %s: %w", v.jwksURL, err)
@@ -134,8 +120,7 @@ func (v *jwksVerifier) Verify(_ context.Context, token string) (*Identity, error
 	if claims.Subject == "" {
 		return nil, errors.New("invalid token: sub not present")
 	}
-	// Users are found by email, so an address the provider hasn't confirmed
-	// must not sign anyone in: it could be someone else's.
+	// Users are found by email, so an unconfirmed one could be someone else's.
 	if !claims.EmailVerified {
 		return nil, ErrEmailNotVerified
 	}
@@ -147,7 +132,6 @@ func (v *jwksVerifier) Verify(_ context.Context, token string) (*Identity, error
 	}, nil
 }
 
-// NewCognitoVerifier verifies Cognito *ID* tokens for one app client.
 func NewCognitoVerifier(region, userPoolID, clientID string) Verifier {
 	if userPoolID == "" || clientID == "" {
 		return disabled{}
@@ -161,7 +145,6 @@ func NewCognitoVerifier(region, userPoolID, clientID string) Verifier {
 	}
 }
 
-// NewGoogleVerifier verifies Google Sign-In ID tokens for one OAuth client.
 func NewGoogleVerifier(clientID string) Verifier {
 	if clientID == "" {
 		return disabled{}
@@ -177,11 +160,9 @@ type disabled struct{}
 
 func (disabled) Verify(context.Context, string) (*Identity, error) { return nil, ErrNotConfigured }
 
-// Verifiers maps an authProvider value to its verifier.
 type Verifiers map[Provider]Verifier
 
-// NewVerifiers returns the Cognito and Google verifiers for an app. Either is
-// disabled (every token fails with ErrNotConfigured) when its IDs are empty.
+// NewVerifiers disables a provider (ErrNotConfigured) when its IDs are empty.
 func NewVerifiers(region, userPoolID, clientID, googleClientID string) Verifiers {
 	return Verifiers{
 		ProviderCognito: NewCognitoVerifier(region, userPoolID, clientID),

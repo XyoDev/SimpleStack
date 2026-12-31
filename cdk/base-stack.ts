@@ -6,39 +6,32 @@ import * as targets from "aws-cdk-lib/aws-route53-targets";
 import { Construct } from "constructs";
 
 export interface BaseStackProps extends cdk.StackProps {
-	/** Google OAuth client ID. When set, Google is added as a Cognito IdP. */
+	/** Adds Google sign-in when set. */
 	googleClientId?: string;
-	/** Secrets Manager secret name holding the Google OAuth client secret (plain string). */
+	/**
+	 * Secrets Manager secret holding the Google client secret (plain string).
+	 */
 	googleClientSecretName: string;
-	/** Cognito hosted UI domain prefix (must be unique in the region). */
+	/** Must be unique in the region. */
 	cognitoDomainPrefix: string;
 	/**
-	 * Public URL of the app (CloudFront or custom domain), used as the OAuth
-	 * callback/logout URL. APP_URL in env/prod.env; empty until the App stack
-	 * has been deployed once (unless DOMAIN_NAME is set).
+	 * The OAuth callback and logout URL. Empty until the App stack's first
+	 * deploy, unless DOMAIN_NAME is set.
 	 */
 	appUrl?: string;
-	/** Extra callback/logout URLs. http://localhost:5173/ (vite dev) is always included. */
+	/** http://localhost:5173/ is always included. */
 	extraCallbackUrls?: string[];
 	/**
-	 * Sign-in domain on the site's domain (for example auth.<DOMAIN_NAME>), so
-	 * Google's account chooser names it rather than an amazoncognito.com name.
-	 * Its zone is the site's hosted zone (hostedZoneId skips the lookup).
-	 * Cognito only accepts it once the parent domain has an A record: the App
-	 * stack's apex record, so on a brand-new domain deploy without it first.
+	 * Custom sign-in domain, e.g. auth.<DOMAIN_NAME>. Cognito needs the parent
+	 * domain's A record (App stack) first, so leave it out of a new domain's
+	 * first deploy.
 	 */
 	authDomain?: { name: string; zoneName: string; hostedZoneId?: string };
 }
 
 /**
- * Long-lived resources the App stack depends on: the Cognito user pool, its
- * Google IdP (optional) and sign-in domains, and the web app client.
- *
- * Deployed first, because the Lambda@Edge authorizer in the App stack needs
- * the concrete user pool ID baked into its code (no env vars at the edge);
- * the IDs are copied from this stack's outputs into env/prod.env.
- *
- * Subclass it to add other long-lived resources (buckets, IAM users).
+ * Cognito: the user pool, Google sign-in, domains and web client. Deployed
+ * first; its outputs go into env/prod.env.
  */
 export class BaseStack extends cdk.Stack {
 	readonly userPool: cognito.UserPool;
@@ -77,8 +70,7 @@ export class BaseStack extends cdk.Stack {
 					scopes: ["openid", "email", "profile"],
 					attributeMapping: {
 						email: cognito.ProviderAttribute.GOOGLE_EMAIL,
-						// The Go verifier rejects tokens without a verified
-						// email, so this mapping is required for Google users.
+						// Required: the Go verifier rejects unverified emails.
 						emailVerified:
 							cognito.ProviderAttribute.GOOGLE_EMAIL_VERIFIED,
 						givenName: cognito.ProviderAttribute.GOOGLE_GIVEN_NAME,
@@ -91,20 +83,13 @@ export class BaseStack extends cdk.Stack {
 
 		const domain = this.userPool.addDomain("Domain", {
 			cognitoDomain: { domainPrefix: props.cognitoDomainPrefix },
-			// Managed login, not the classic hosted UI: only managed login
-			// honors the `prompt` the frontend sends, which makes signing in
-			// after signing out ask again instead of reusing the old session.
+			// The classic hosted UI ignores the `prompt` the frontend sends.
 			managedLoginVersion:
 				cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
 		});
 		this.cognitoDomainUrl = domain.baseUrl();
 
-		// Custom sign-in domain. The prefix domain above stays: a pool can have
-		// one of each, and keeping it means Google's old redirect URI
-		// (<prefix domain>/oauth2/idpresponse) keeps working. The certificate
-		// must be in us-east-1 (Cognito serves the domain from a CloudFront
-		// distribution), where this stack is. DNS validation adds its CNAME to
-		// the zone automatically.
+		// The prefix domain stays, so Google's old redirect URI keeps working.
 		if (props.authDomain) {
 			const { name, zoneName, hostedZoneId } = props.authDomain;
 			const zone = hostedZoneId
@@ -134,9 +119,7 @@ export class BaseStack extends cdk.Stack {
 			this.cognitoDomainUrl = authDomain.baseUrl();
 		}
 
-		// Public SPA client (PKCE, no secret).
-		// Lives here rather than in the App stack to avoid a cycle:
-		// Lambda env -> client ID -> callback URL -> CloudFront -> Lambda.
+		// Here rather than in the App stack, to avoid a dependency cycle.
 		const appUrls = [
 			"http://localhost:5173/",
 			...(props.extraCallbackUrls ?? []),
@@ -168,8 +151,7 @@ export class BaseStack extends cdk.Stack {
 		});
 		if (google) this.userPoolClient.node.addDependency(google);
 
-		// Managed login shows an error page for a client without branding;
-		// this is Cognito's default look.
+		// Managed login shows an error page without branding.
 		new cognito.CfnManagedLoginBranding(this, "WebClientBranding", {
 			userPoolId: this.userPool.userPoolId,
 			clientId: this.userPoolClient.userPoolClientId,

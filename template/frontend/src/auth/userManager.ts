@@ -8,12 +8,7 @@ import type { User } from "../redux/userSlice";
 
 let manager: UserManager | undefined;
 
-/**
- * Cognito OIDC (authorization code + PKCE). Created after config loads.
- * The scopes must be a subset of the app client's allowed OAuth scopes
- * (infra/lib/base-stack.ts), or Cognito answers invalid_scope. With openid the
- * ID token carries every attribute the client can read (email, name).
- */
+/** Scopes must be allowed on the app client (SimpleStack's BaseStack). */
 export function userManager(): UserManager {
 	if (!manager) {
 		const cfg = appConfig();
@@ -31,19 +26,10 @@ export function userManager(): UserManager {
 
 export const googleEnabled = () => appConfig().googleEnabled;
 
-/**
- * Cognito managed login (email/password sign-in and sign-up). prompt=login
- * asks for the password even if Cognito still has a session from before
- * signing out.
- */
+/** prompt=login: ask again even if Cognito still has a session. */
 export const signIn = () => userManager().signinRedirect({ prompt: "login" });
 
-/**
- * Skip managed login and go straight to Google via the Cognito Google IdP.
- * Cognito's /logout doesn't end the Google session, so select_account makes
- * Google show its account chooser instead of signing straight back in.
- * (Google doesn't accept prompt=login, which Cognito would pass on.)
- */
+/** Shows Google's account chooser. Google doesn't accept prompt=login. */
 export const signInWithGoogle = () =>
 	userManager().signinRedirect({
 		prompt: "select_account",
@@ -61,9 +47,8 @@ export async function signOut() {
 }
 
 /**
- * The external identity provider a Cognito user signed in with, from the ID
- * token's "identities" claim (an array, or a JSON string of one, on federated
- * users; absent for username/password users). Returns "Cognito" when absent.
+ * From the ID token's "identities" claim: an array or a JSON string, absent for
+ * password users.
  */
 export function identityProvider(profile: Record<string, unknown>): string {
 	let ids = profile.identities;

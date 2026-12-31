@@ -1,18 +1,8 @@
 "use strict";
 /**
- * Lambda@Edge viewer-request authorizer for /api/*.
- *
- * CloudFront runs this before the request reaches the origin, and rejects
- * anything without a valid Cognito ID token. Lambda@Edge cannot use environment
- * variables, so CDK writes config.json next to this file at synth time
- * (edgeAuthBundle in cdk/edge.ts).
- *
- * Checks: RS256 signature against the user pool JWKS, iss, token_use=id, exp.
- * The audience (app client ID) is checked again by the Go backend, which also
- * re-verifies everything — this layer only keeps unauthenticated traffic off
- * the Lambda.
- *
- * No dependencies: only node:crypto and node:https, so there is no bundling.
+ * Lambda@Edge: rejects /api/* requests without a valid Cognito ID token. The Go
+ * backend checks again, including the audience. CDK writes config.json next to
+ * this file, as Lambda@Edge has no env vars. No dependencies, so no bundling.
  */
 const crypto = require("node:crypto");
 const https = require("node:https");
@@ -32,7 +22,7 @@ try {
 const issuer = () =>
 	`https://cognito-idp.${config.region}.amazonaws.com/${config.userPoolId}`;
 
-// kid -> KeyObject. Module scope survives across warm invocations.
+// kid -> KeyObject, kept across warm invocations.
 let keys = new Map();
 let lastFetch = 0;
 const REFETCH_MS = 5 * 60 * 1000;
@@ -66,7 +56,7 @@ let jwksFetcher = () => fetchJson(`${issuer()}/.well-known/jwks.json`);
 
 async function getKey(kid) {
 	if (keys.has(kid)) return keys.get(kid);
-	// Unknown kid: refresh (rate-limited) to pick up key rotation.
+	// Unknown kid: refresh for key rotation, rate-limited.
 	if (Date.now() - lastFetch < REFETCH_MS && keys.size > 0) return undefined;
 	lastFetch = Date.now();
 	const jwks = await jwksFetcher();
@@ -120,10 +110,8 @@ const unauthorized = (message) => ({
 });
 
 /**
- * publicPaths match exactly; publicPrefixes match the start of the path
- * (e.g. "/api/public/" for share links). A prefix match is refused when the
- * path has "." or ".." segments or empty segments, so it can't be walked out
- * of the public area. The Go backend checks tokens again either way.
+ * Prefix matches refuse ".", ".." and empty segments, so a path can't climb out
+ * of the public area.
  */
 function isPublic(uri) {
 	if (config.publicPaths.includes(uri)) return true;

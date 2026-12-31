@@ -1,5 +1,4 @@
-// Package serverrun runs an http.Handler as a plain HTTP server, for local
-// development (`npm run dev` starts it) or any box outside Lambda.
+// Package serverrun runs an http.Handler as a plain HTTP server.
 package serverrun
 
 import (
@@ -16,10 +15,8 @@ import (
 	"github.com/XyoDev/SimpleStack/go/config"
 )
 
-// LoadEnvFlag parses the -env flag and loads that dotenv file into the
-// environment (variables already set win), so config.LoadBase sees it:
-//
-//	go run ./cmd/server -env ../env/local.env
+// LoadEnvFlag loads the dotenv file given with -env. Call it before
+// config.LoadBase.
 func LoadEnvFlag() error {
 	envFile := flag.String("env", "", "dotenv file to load, e.g. ../env/local.env")
 	flag.Parse()
@@ -37,8 +34,8 @@ func SignalContext() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 }
 
-// Run serves h on addr (e.g. ":8080") until ctx is cancelled, then shuts
-// down gracefully, giving in-flight requests up to 15 seconds.
+// Run serves h until ctx is cancelled, then gives requests 15 seconds to
+// finish.
 func Run(ctx context.Context, addr string, h http.Handler, log *slog.Logger) error {
 	srv := &http.Server{
 		Addr:              addr,

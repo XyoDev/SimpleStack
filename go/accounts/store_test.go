@@ -23,7 +23,6 @@ func openSQLite(t *testing.T) *sql.DB {
 	return db
 }
 
-// Both stores run the same contract tests.
 func stores(t *testing.T) map[string]Store {
 	t.Helper()
 	sqlite, err := NewSQLite(openSQLite(t))
@@ -67,7 +66,7 @@ func TestSQLiteMigrationIsIdempotent(t *testing.T) {
 	if err := s.Create(context.Background(), User{UserID: "u1", Email: "a@b.com"}); err != nil {
 		t.Fatal(err)
 	}
-	s, err = NewSQLite(db) // reopen: the table and its rows stay
+	s, err = NewSQLite(db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,8 +87,7 @@ func TestDynamoErrorsPropagate(t *testing.T) {
 	}
 }
 
-// fakeDynamo is an in-memory users table keyed by "email". It understands
-// the one condition the store uses, attribute_not_exists(email).
+// fakeDynamo is an in-memory users table.
 type fakeDynamo struct {
 	mu    sync.Mutex
 	items map[string]map[string]types.AttributeValue

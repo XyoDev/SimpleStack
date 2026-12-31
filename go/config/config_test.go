@@ -13,7 +13,7 @@ func TestLoadEnvFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PORT", "7000") // already set: must win
+	t.Setenv("PORT", "7000")
 	t.Setenv("COGNITO_USER_POOL_ID", "")
 	os.Unsetenv("COGNITO_USER_POOL_ID")
 	t.Setenv("COGNITO_CLIENT_ID", "")

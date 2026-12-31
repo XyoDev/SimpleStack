@@ -17,8 +17,7 @@ import (
 	"github.com/XyoDev/SimpleStack/go/web"
 )
 
-// fakeVerifier accepts tokens of the form "valid:<email>". The subject is
-// "u-" plus the part before the @, so alice@x.com is user "u-alice".
+// fakeVerifier accepts "valid:<email>"; alice@x.com is user "u-alice".
 type fakeVerifier struct{}
 
 func (fakeVerifier) Verify(_ context.Context, token string) (*auth.Identity, error) {
@@ -120,8 +119,6 @@ func TestSignupValidation(t *testing.T) {
 	}
 }
 
-// A userId in the signup body must not decide the account's ID: it comes
-// from the verified token only.
 func TestSignupIgnoresBodyUserID(t *testing.T) {
 	h := newServer(t, bothFake)
 	rec := do(t, h, "POST", "/api/signup", `{"token":"valid:mallory@x.com","userId":"u-alice","authProvider":"cognito"}`, "")
@@ -135,7 +132,6 @@ func TestSignupIgnoresBodyUserID(t *testing.T) {
 	}
 }
 
-// With Google sign-in not configured, a Google token is refused, not a panic.
 func TestUnconfiguredProviderIsRefused(t *testing.T) {
 	h := newServer(t, auth.Verifiers{auth.ProviderCognito: fakeVerifier{}})
 	rec := do(t, h, "POST", "/api/signup", `{"token":"valid:a@b.com","authProvider":"google"}`, "")

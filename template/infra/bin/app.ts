@@ -5,16 +5,11 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import type { Construct } from "constructs";
 import { AppStack, createSimpleApp, type AppStackProps } from "simplestack/cdk";
 
-/**
- * SimpleStack's App stack (Go API, site, CloudFront, edge auth) plus this
- * app's data. Add tables with this.addTable("ENV_VAR", table): the API gets
- * the table name in that variable and read/write access.
- */
+/** Add the app's tables here with this.addTable("ENV_VAR", table). */
 class SimpleAppStack extends AppStack {
 	constructor(scope: Construct, id: string, props: AppStackProps) {
 		super(scope, id, props);
 
-		// Users, keyed by email (github.com/XyoDev/SimpleStack/go/accounts).
 		const users = new dynamodb.TableV2(this, "Users", {
 			partitionKey: {
 				name: "email",
@@ -30,7 +25,6 @@ class SimpleAppStack extends AppStack {
 	}
 }
 
-// Stacks <APP_NAME>-Base and <APP_NAME>-App, from env/prod.env.
 createSimpleApp({
 	rootDir: path.join(__dirname, "..", ".."),
 	createAppStack: (scope, id, props) => new SimpleAppStack(scope, id, props),

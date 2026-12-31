@@ -1,11 +1,5 @@
-// ESLint flat config for Node TypeScript, such as a CDK app.
-//
-//   // infra/eslint.config.mjs
-//   import node from "simplestack/eslint/node";
-//   export default node;
-//
-// Extend it by spreading: `export default [...node, { rules: { ... } }]`.
-// The plugins are peer dependencies: install them in the package.
+// For Node TypeScript, such as a CDK app. To extend:
+// export default [...node, { rules: { ... } }];
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import prettier from "eslint-config-prettier/flat";
@@ -30,6 +24,6 @@ export default defineConfig([
 		extends: [js.configs.recommended],
 		languageOptions: { globals: globals.node },
 	},
-	// Formatting is Prettier's job: turn off rules that would disagree with it.
+	// Last: turns off rules that disagree with Prettier.
 	prettier,
 ]);

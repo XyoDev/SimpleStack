@@ -7,10 +7,7 @@ import (
 	"strings"
 )
 
-// LoadEnvFile sets environment variables from a dotenv file (env/local.env,
-// env/prod.env): KEY=VALUE lines, # comments, optional "export " prefix and
-// surrounding quotes. Variables already set in the environment win, so a
-// shell or systemd override still applies.
+// LoadEnvFile reads a dotenv file. Variables already set win.
 func LoadEnvFile(path string) error {
 	f, err := os.Open(path)
 	if err != nil {

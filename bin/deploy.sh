@@ -1,18 +1,6 @@
 #!/usr/bin/env bash
-# simplestack-deploy: deploys every stack with CDK. Run from the repo root
-# (`npm run deploy` does). Synth builds both apps and CDK pushes them to S3:
-#
-#   Lambda function zip            -> CDK asset bucket (simplestack/cdk go-build.ts)
-#   frontend (vite build) + config -> site bucket behind CloudFront, then invalidated
-#
-# Settings (APP_NAME, Cognito IDs, Google client ID, domain, app URL) come
-# from env/prod.env, so there are no parameters. Used by the reusable
-# app-deploy.yml workflow; also runnable locally with AWS credentials (CDK
-# bootstrapped in us-east-1; Go + Node, or Docker).
-#
-# First-time setup: deploy -> copy the Base outputs into env/prod.env ->
-# deploy. Without DOMAIN_NAME, also copy AppUrl into APP_URL and deploy once
-# more. This script prints which values are missing or stale after each run.
+# Deploys every stack with CDK, then prints the values missing from the env file.
+# Run from the repo root.
 #
 # Env: VERSION (default: git short SHA), ENV_NAME (default: prod).
 set -euo pipefail
@@ -52,7 +40,6 @@ app_url() { # APP_URL, defaulting to https://<DOMAIN_NAME>/ like createSimpleApp
 echo "==> build backend + frontend, deploy ${APP_NAME} stacks (${VERSION})"
 (cd "$ROOT/infra" && npx cdk deploy --all --require-approval never -c "env=$ENV_NAME")
 
-# Compare the env file with what's deployed.
 stale=0
 check() { # KEY stack output
   local want have

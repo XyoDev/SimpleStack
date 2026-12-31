@@ -1,7 +1,6 @@
 name: "CI"
 
-# Lint and test every part on each pull request, with SimpleStack's reusable
-# workflow. Pin the same tag as the simplestack dependency in package.json.
+# Pin the same SimpleStack tag as package.json.
 on:
   pull_request:
   push:

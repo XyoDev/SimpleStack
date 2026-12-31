@@ -1,5 +1,3 @@
-// Package app wires config, store and verifiers into the Gin engine. It is
-// the shared bootstrap for cmd/server and cmd/lambda.
 package app
 
 import (

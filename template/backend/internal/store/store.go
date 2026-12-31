@@ -1,6 +1,5 @@
-// Package store persists the app's data. The local server uses SQLite (a
-// file); Lambda uses DynamoDB, because the function's filesystem is ephemeral.
-// Add the app's own data next to Users, in both backends.
+// Package store persists the app's data: SQLite locally, DynamoDB in Lambda.
+// Add new data to both.
 package store
 
 import (
@@ -10,14 +9,13 @@ import (
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
-	_ "modernc.org/sqlite" // pure Go driver, keeps builds CGO_ENABLED=0
+	_ "modernc.org/sqlite" // pure Go, so builds stay CGO_ENABLED=0
 
 	"github.com/XyoDev/SimpleStack/go/accounts"
 
 	"example.com/simpleapp/backend/internal/config"
 )
 
-// Store is everything the API persists.
 type Store struct {
 	Users accounts.Store
 	close func() error
@@ -25,7 +23,6 @@ type Store struct {
 
 func (s *Store) Close() error { return s.close() }
 
-// New opens the backend cfg.Store selects: "sqlite" or "dynamodb".
 func New(ctx context.Context, cfg config.Config) (*Store, error) {
 	switch cfg.Store {
 	case "sqlite":
@@ -48,7 +45,6 @@ func New(ctx context.Context, cfg config.Config) (*Store, error) {
 	}
 }
 
-// NewSQLite opens (or creates) the database file at path.
 func NewSQLite(path string) (*Store, error) {
 	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)", path))
 	if err != nil {

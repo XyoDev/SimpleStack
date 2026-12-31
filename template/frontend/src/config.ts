@@ -1,9 +1,5 @@
 /**
- * Runtime configuration, always fetched from /config.json so nothing is baked
- * in at build time:
- *   - AWS:      CDK writes it into the site bucket from env/prod.env
- *               (infra/lib/app-stack.ts)
- *   - vite dev: served from env/local.env (vite.config.ts)
+ * From /config.json: written by CDK in AWS, served from env/local.env by Vite.
  */
 export type AppConfig = {
 	apiBaseUrl: string;
@@ -27,5 +23,4 @@ export function appConfig(): AppConfig {
 	return config;
 }
 
-/** OIDC redirect/logout URI: wherever the app is served from. */
 export const appHost = () => `${window.location.origin}/`;

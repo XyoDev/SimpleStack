@@ -22,8 +22,6 @@ const (
 	testKID      = "k1"
 )
 
-// newTestVerifier returns a verifier backed by a local JWKS server, and a
-// function that signs claims with the matching key.
 func newTestVerifier(t *testing.T) (*jwksVerifier, func(jwt.MapClaims) string) {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)

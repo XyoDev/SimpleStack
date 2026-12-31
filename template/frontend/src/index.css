@@ -18,7 +18,7 @@ a {
 	color: #8ab8e6;
 }
 
-/* Signed-out landing page (plain CSS: it is in the main bundle, MUI isn't). */
+/* Landing page: plain CSS, as MUI isn't loaded there. */
 .landing {
 	box-sizing: border-box;
 	max-width: 560px;

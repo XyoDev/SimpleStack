@@ -1,11 +1,6 @@
 name: "App CI (reusable)"
 
-# Lints and tests a SimpleStack app: Go backend in backend/, Vite frontend in
-# frontend/, CDK app in infra/, repo-wide scripts in the root package.json.
-#
-#   jobs:
-#     ci:
-#       uses: XyoDev/SimpleStack/.github/workflows/app-ci.yml@v0.1.0
+# Lints and tests an app. See template/.github/workflows/ci.yml.
 on:
   workflow_call:
     inputs:

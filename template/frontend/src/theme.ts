@@ -1,6 +1,5 @@
 import { createTheme } from "@mui/material/styles";
 
-/** Dark MUI theme matching the app's existing colours (index.css). */
 export const theme = createTheme({
 	palette: {
 		mode: "dark",
@@ -11,7 +10,7 @@ export const theme = createTheme({
 	shape: { borderRadius: 6 },
 	typography: { fontFamily: "system-ui, sans-serif" },
 	components: {
-		// Paper in dark mode gets a lightening overlay by default; keep the flat panels.
+		// MUI lightens dark Paper by default.
 		MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
 		MuiButton: {
 			defaultProps: { disableElevation: true },

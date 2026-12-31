@@ -1,5 +1,4 @@
-// Command server runs the API as a plain HTTP server, for local development
-// (`npm run dev` at the repo root starts it). AWS runs cmd/lambda.
+// Command server runs the API locally:
 //
 //	go run ./cmd/server -env ../env/local.env
 package main

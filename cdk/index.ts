@@ -1,4 +1,3 @@
-// The SimpleStack CDK library: import from "simplestack/cdk".
 export * from "./app";
 export * from "./app-stack";
 export * from "./base-stack";

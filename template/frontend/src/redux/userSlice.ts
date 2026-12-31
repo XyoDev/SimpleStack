@@ -1,6 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
-// The signed-in user, from the Cognito ID token.
 export type User = {
 	userId: string;
 	idToken?: string;
@@ -9,7 +8,6 @@ export type User = {
 	username?: string;
 	name?: string;
 	email?: string;
-	/** Who signed the user in: "Google" for Google via Cognito, else "Cognito". */
 	identityProvider?: string;
 };
 

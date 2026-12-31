@@ -1,5 +1,3 @@
-// Package api builds the Gin engine. Both entry points (cmd/server and
-// cmd/lambda) call NewRouter, so routes, auth and behaviour are identical.
 package api
 
 import (
@@ -32,12 +30,11 @@ func NewRouter(d Deps) *gin.Engine {
 
 	api := r.Group(d.Config.APIPrefix)
 
-	// Public routes. These must also be public at the edge: publicApiPaths
-	// and publicApiPrefixes in infra/bin/app.ts (the defaults cover these).
+	// Public routes must also be public at the edge: publicApiPaths and
+	// publicApiPrefixes in infra/bin/app.ts (the defaults cover these).
 	api.GET("/health", web.Health)
 	acc.MountPublic(api) // POST /signup, POST /login
 
-	// Everything below requires a valid Cognito ID token.
 	authed := api.Group("", acc.RequireUser())
 	authed.GET("/me", acc.Me)
 

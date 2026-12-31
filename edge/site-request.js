@@ -1,19 +1,7 @@
-// CloudFront Function (cloudfront-js-2.0), viewer request on the site (S3)
-// behavior. /api/* has its own behavior and never reaches this function.
-//
-//  - Any host other than CANONICAL_HOST (www.<domain>, the *.cloudfront.net
-//    name) gets a 301 to the canonical host, keeping path and query. Sign-in
-//    only works there: it's the URL registered as the Cognito callback.
-//    Paths in REDIRECT_EXEMPT are served there instead, from the path they map
-//    to: a service worker script, for example, which browsers refuse to
-//    follow through a redirect, or a stand-in such as a worker that removes
-//    itself.
-//  - Client-side routes (/home, /login: no "." in the path) are rewritten to
-//    /index.html, without a distribution-wide 403/404 error page that would
-//    also mask API errors.
-//
-// CANONICAL_HOST and REDIRECT_EXEMPT are filled in at synth
-// (site-request-loader.js). Empty CANONICAL_HOST: no redirect.
+// CloudFront Function for the site. Redirects other hosts to CANONICAL_HOST
+// (the only one Cognito returns to), except REDIRECT_EXEMPT paths, and rewrites
+// client-side routes to /index.html. site-request-loader.js fills in the
+// placeholders.
 var CANONICAL_HOST = "";
 var REDIRECT_EXEMPT = {};
 

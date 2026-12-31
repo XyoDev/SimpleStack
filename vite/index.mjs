@@ -1,17 +1,11 @@
-// Vite plugin: serves /config.json in `vite dev` from env/local.env, matching
-// the file the CDK AppStack writes into the site bucket from env/prod.env
-// (cdk/app-stack.ts). The env file is re-read on every request, so edits
-// apply on reload.
-//
-//   import { localConfig } from "simplestack/vite";
-//   export default defineConfig({ plugins: [react(), localConfig()] });
+// Serves /config.json in `vite dev` from env/local.env, re-read on every
+// request.
 import fs from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
 
 /**
- * The /config.json fields every app gets. CDK writes the same fields from
- * env/prod.env (siteConfig() in cdk/app-stack.ts): keep the two in sync.
+ * Keep in sync with the fields CDK writes (cdk/app-stack.ts).
  *
  * @param {Record<string, string | undefined>} env
  */

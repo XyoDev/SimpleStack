@@ -1,6 +1,3 @@
-// Lints SimpleStack itself with its own Node preset, plus the edge functions
-// (CommonJS for Lambda@Edge, a bare script for the CloudFront Function).
-// template/ has its own configs, run by its own lint scripts.
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
@@ -19,8 +16,8 @@ export default defineConfig([
 		},
 	},
 	{
-		// A CloudFront Function is a bare script: CloudFront calls the top-level
-		// `handler`, so nothing in the file uses it.
+		// CloudFront calls the top-level `handler`; nothing in the file uses
+		// it.
 		files: ["edge/site-request.js"],
 		languageOptions: { sourceType: "script" },
 		rules: {

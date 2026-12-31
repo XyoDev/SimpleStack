@@ -11,7 +11,6 @@ import { signOut } from "../auth/userManager";
 import { useHealthQuery, useMeQuery } from "../services/api";
 import { theme } from "../theme";
 
-/** The signed-in home page: who you are, and which build is running. */
 export const Home = () => {
 	const me = useMeQuery();
 	const health = useHealthQuery();

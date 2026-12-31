@@ -13,7 +13,6 @@ import (
 	"github.com/XyoDev/SimpleStack/go/web"
 )
 
-// Accounts serves the account routes. Create it with New.
 type Accounts struct {
 	users     Store
 	verifiers auth.Verifiers
@@ -24,14 +23,13 @@ func New(users Store, verifiers auth.Verifiers, log *slog.Logger) *Accounts {
 	return &Accounts{users: users, verifiers: verifiers, log: log}
 }
 
-// MountPublic adds POST /signup and POST /login (see PublicRoutes).
+// MountPublic adds POST /signup and POST /login.
 func (a *Accounts) MountPublic(r gin.IRoutes) {
 	r.POST("/signup", web.Handle(a.log, a.signup))
 	r.POST("/login", web.Handle(a.log, a.login))
 }
 
-// RequireUser verifies the Cognito ID token and loads the registered user by
-// email. A valid token for an email that never signed up is a 401.
+// RequireUser verifies the Cognito ID token and loads the user by email.
 func (a *Accounts) RequireUser() gin.HandlerFunc {
 	return web.RequireUser(a.verifiers[auth.ProviderCognito], a.loadUser, a.log)
 }
@@ -39,22 +37,20 @@ func (a *Accounts) RequireUser() gin.HandlerFunc {
 func (a *Accounts) loadUser(ctx context.Context, id *auth.Identity) (*User, error) {
 	u, err := a.users.GetByEmail(ctx, id.Email)
 	if errors.Is(err, ErrNotFound) {
-		// Valid token, but the user never signed up: 401, not 404.
+		// Never signed up: 401, not 404.
 		return nil, web.Unauthorized("User not found", nil)
 	}
 	return u, err
 }
 
-// Current is the signed-in user on a RequireUser route, else nil.
+// Current is the user on a RequireUser route, else nil.
 func Current(c *gin.Context) *User { return web.CurrentUser[*User](c) }
 
 // Me serves GET /me on a RequireUser route.
 func (a *Accounts) Me(c *gin.Context) { c.JSON(http.StatusOK, Current(c)) }
 
-// tokenRequest is the signup and login body. Older clients also send a
-// userId; it is ignored, because the account's ID must come from the verified
-// token. Trusting it would let anyone sign up under another user's ID and
-// read that user's data, which is keyed by userId.
+// A userId in the body is ignored: trusting it would let anyone read another
+// user's data. The ID comes from the verified token.
 type tokenRequest struct {
 	Token        string        `json:"token"`
 	AuthProvider auth.Provider `json:"authProvider"`
@@ -77,7 +73,6 @@ func bindTokenRequest(c *gin.Context) (tokenRequest, error) {
 	return req, nil
 }
 
-// verify checks the request's token with its provider's verifier.
 func (a *Accounts) verify(ctx context.Context, req tokenRequest) (*auth.Identity, error) {
 	v, ok := a.verifiers[req.AuthProvider]
 	if !ok {
@@ -99,8 +94,8 @@ func (a *Accounts) getUser(ctx context.Context, email string) (*User, error) {
 	return u, err
 }
 
-// signup creates the account on first sign-in and returns the existing one
-// after that, so the frontend can call it after every hosted-UI login.
+// signup returns the existing account if there is one, so the frontend can call
+// it after every login.
 func (a *Accounts) signup(c *gin.Context) error {
 	req, err := bindTokenRequest(c)
 	if err != nil {
@@ -121,7 +116,6 @@ func (a *Accounts) signup(c *gin.Context) error {
 		return nil
 	}
 
-	// The token's subject: Cognito's or Google's stable, unique user ID.
 	u := User{UserID: id.Subject, Email: id.Email, FirstName: id.FirstName, LastName: id.LastName}
 	err = a.users.Create(ctx, u)
 	if errors.Is(err, ErrExists) {

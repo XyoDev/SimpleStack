@@ -17,12 +17,10 @@ import { edgeAuthBundle, siteRequestCode } from "./edge";
 import { frontendAssetOptions } from "./frontend-build";
 import { goAssetOptions } from "./go-build";
 
-/** Every API route is under this prefix: CloudFront sends /api/* to the Lambda. */
 export const API_PREFIX = "/api";
 
 /**
- * Public API routes of the shared Go accounts package (go/accounts) plus the
- * health check. Must match the routes the backend serves without a token.
+ * Keep in sync with the backend's public routes (PublicRoutes in go/accounts).
  */
 export const DEFAULT_PUBLIC_API_PATHS = [
 	"/api/health",
@@ -30,7 +28,6 @@ export const DEFAULT_PUBLIC_API_PATHS = [
 	"/api/login",
 ];
 
-/** Security headers for the site, unless `site.contentSecurityPolicy` replaces them. */
 export const DEFAULT_CSP = [
 	"object-src 'none'",
 	"base-uri 'self'",
@@ -40,108 +37,79 @@ export const DEFAULT_CSP = [
 export interface AppStackProps extends cdk.StackProps {
 	base: BaseStack;
 	/**
-	 * Cognito IDs from env/prod.env (Base stack outputs). Plain strings, not
-	 * cross-stack references: the pool ID is baked into the edge function.
+	 * Base stack outputs. Plain strings, as the pool ID is baked into the edge
+	 * function.
 	 */
 	cognito: {
 		userPoolId: string;
 		clientId: string;
-		/** Hosted UI base URL; defaults to the Base stack's domain. */
+		/** Defaults to the Base stack's domain. */
 		domain?: string;
 	};
-	/** Version stamped into the Go binary (git SHA); see resolveVersion(). */
+	/** Stamped into the Go binary; see resolveVersion(). */
 	version: string;
-	/**
-	 * Repo root. The Go module is built from <rootDir>/backend and the Vite
-	 * app from <rootDir>/frontend unless backendDir / frontendDir are set.
-	 */
+	/** Repo root, holding backend/ and frontend/. */
 	rootDir: string;
 	backendDir?: string;
 	frontendDir?: string;
 	googleClientId?: string;
 	/**
-	 * Custom domain for the site (DOMAIN_NAME in env/prod.env), served at the
-	 * apex with www redirecting to it. The Route 53 hosted zone must already
-	 * exist in this account; hostedZoneId skips the lookup.
+	 * Served at the apex; www redirects to it. The Route 53 zone must exist;
+	 * hostedZoneId skips the lookup.
 	 */
 	domain?: { name: string; hostedZoneId?: string };
-	/** Routes served without a token (exact). Default DEFAULT_PUBLIC_API_PATHS. */
+	/** Exact paths served without a token. Default DEFAULT_PUBLIC_API_PATHS. */
 	publicApiPaths?: string[];
-	/** Route prefixes served without a token, e.g. "/api/public/". Default none. */
+	/** Path prefixes served without a token, e.g. "/api/public/". */
 	publicApiPrefixes?: string[];
 	api?: {
-		/** Go package of the Lambda entry point. Default "./cmd/lambda". */
+		/** Default "./cmd/lambda". */
 		pkg?: string;
 		memorySize?: number;
 		/** Default 30 seconds. */
 		timeout?: cdk.Duration;
 		/**
-		 * Run as a Lambda durable function. cmd/lambda must then call
-		 * lambdarun.StartDurable, else lambdarun.Start. Can only be chosen
-		 * when the function is created: changing it later replaces it.
+		 * Needs lambdarun.StartDurable in cmd/lambda. Changing it later
+		 * replaces the function.
 		 */
 		durable?: boolean;
-		/** Extra environment variables for the API function. */
 		environment?: Record<string, string>;
 		/**
-		 * Keeps callers from skipping CloudFront (and its Lambda@Edge token
-		 * check) by calling the public Function URL directly. CloudFront sends
-		 * a generated secret (Secrets Manager) in the X-Origin-Verify header.
-		 *
-		 *   "send"     CloudFront adds the header; the API doesn't check it.
-		 *   "require"  also sets ORIGIN_VERIFY_SECRET on the API, and
-		 *              lambdarun.Handler then answers 403 without the header.
-		 *
-		 * Turn it on with "send", deploy, then switch to "require": a
-		 * distribution change takes minutes to reach every edge location, so
-		 * requiring the header in the same deploy refuses API calls until it
-		 * has. A new app can start with "require".
+		 * Stops callers skipping CloudFront through the public Function URL.
+		 * "send" adds a secret header; "require" also refuses requests without
+		 * it. On a live app, deploy "send" first: the header takes minutes to
+		 * reach every edge location.
 		 */
 		originSecret?: "send" | "require";
 	};
 	site?: {
-		/** Extra /config.json fields; pass the same to localConfig({ extra }) in vite.config.ts. */
+		/**
+		 * Extra /config.json fields. Pass the same to localConfig({ extra }).
+		 */
 		config?: Record<string, unknown>;
-		/** Origins the site may frame (frame-src), e.g. embedded players. */
+		/** Origins the site may embed (frame-src). */
 		frameSources?: string[];
-		/** Replaces DEFAULT_CSP (frame-src from frameSources is still added). */
+		/** Replaces DEFAULT_CSP; frameSources are still added. */
 		contentSecurityPolicy?: string[];
 		/**
-		 * Paths served on every host without the canonical-host redirect. A
-		 * map serves another file on the other hosts: { "/sw.js":
-		 * "/sw-remove.js" } gives them a worker that removes itself.
+		 * Paths other hosts serve instead of redirecting. A map serves another
+		 * file: { "/sw.js": "/sw-remove.js" }.
 		 */
 		redirectExemptPaths?: string[] | Record<string, string>;
-		/** Extra paths to invalidate on each deploy, besides /, /index.html and /config.json. */
+		/** Besides /, /index.html and /config.json. */
 		invalidationPaths?: string[];
 	};
 }
 
 /**
- * Request flow:
- *
- *   <domain>, www.<domain> -> Route 53 alias records -> CloudFront (ACM cert)
- *
- *   /*      -> CloudFront -> (site request fn: www redirect, SPA rewrite) -> S3 site bucket (OAC)
- *   /api/*  -> CloudFront -> Lambda@Edge auth (viewer-request; public paths pass)
- *                        -> Function URL on alias "live" -> Go/Gin function
- *
- * App data (tables, buckets) is added by subclassing:
- *
- *   class MyAppStack extends AppStack {
- *     constructor(scope: Construct, id: string, props: AppStackProps) {
- *       super(scope, id, props);
- *       this.addTable("USERS_TABLE", new dynamodb.TableV2(this, "Users", {...}));
- *     }
- *   }
+ * The Go API, the site and CloudFront. Subclass it to add tables and buckets.
  */
 export class AppStack extends cdk.Stack {
-	/** The Go API function; add environment and grants to it. */
 	readonly api: lambda.Function;
 	readonly apiAlias: lambda.Alias;
 	readonly siteBucket: s3.Bucket;
 	readonly distribution: cloudfront.Distribution;
-	/** https://<domain>/ or https://<cloudfront name>/ */
+	/** Ends with a slash. */
 	readonly appUrl: string;
 
 	constructor(scope: Construct, id: string, props: AppStackProps) {
@@ -152,14 +120,12 @@ export class AppStack extends cdk.Stack {
 		const frontendDir =
 			props.frontendDir ?? path.join(props.rootDir, "frontend");
 
-		// ---- Backend: Go function -------------------------------------------
 		this.api = new lambda.Function(this, "Api", {
 			runtime: lambda.Runtime.PROVIDED_AL2023,
 			architecture: lambda.Architecture.ARM_64,
 			handler: "bootstrap",
-			// Compiled at synth time (local Go, or Docker fallback) and
-			// uploaded by CDK to its S3 asset bucket. Unchanged sources keep
-			// the same asset hash, so no new Lambda version is published.
+			// Unchanged sources keep the same asset hash, so no new version is
+			// published.
 			code: lambda.Code.fromAsset(
 				backendDir,
 				goAssetOptions({
@@ -178,7 +144,6 @@ export class AppStack extends cdk.Stack {
 			),
 			memorySize: props.api?.memorySize ?? 256,
 			timeout: props.api?.timeout ?? cdk.Duration.seconds(30),
-			// CDK also attaches AWSLambdaBasicDurableExecutionRolePolicy.
 			...(props.api?.durable && {
 				durableConfig: {
 					executionTimeout: cdk.Duration.minutes(15),
@@ -201,8 +166,8 @@ export class AppStack extends cdk.Stack {
 			},
 		});
 
-		// The Function URL is on an alias that moves on every deploy (durable
-		// functions must be invoked by a qualified ARN).
+		// Durable functions must be invoked by a qualified ARN, hence the
+		// alias.
 		this.apiAlias = new lambda.Alias(this, "ApiLive", {
 			aliasName: "live",
 			version: this.api.currentVersion,
@@ -211,11 +176,9 @@ export class AppStack extends cdk.Stack {
 			authType: lambda.FunctionUrlAuthType.NONE,
 		});
 
-		// Origin secret: the Function URL can't sit behind CloudFront's origin
-		// access control (it would replace the Authorization header that
-		// carries the user's token), so a shared secret proves a request came
-		// through CloudFront. Both resolve it at deploy time with a dynamic
-		// reference; it is never in the template.
+		// Origin access control would replace the Authorization header, so a
+		// shared secret proves a request came through CloudFront. It is
+		// resolved at deploy time and never in the template.
 		let originHeaders: Record<string, string> | undefined;
 		if (props.api?.originSecret) {
 			const secret = new secretsmanager.Secret(this, "OriginSecret", {
@@ -232,7 +195,6 @@ export class AppStack extends cdk.Stack {
 				this.api.addEnvironment("ORIGIN_VERIFY_SECRET", value);
 		}
 
-		// ---- Edge auth (Lambda@Edge) ---------------------------------------
 		const edgeAuth = new cloudfront.experimental.EdgeFunction(
 			this,
 			"EdgeAuth",
@@ -253,7 +215,6 @@ export class AppStack extends cdk.Stack {
 			},
 		);
 
-		// ---- Frontend -------------------------------------------------------
 		this.siteBucket = new s3.Bucket(this, "Site", {
 			blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
 			enforceSSL: true,
@@ -262,9 +223,6 @@ export class AppStack extends cdk.Stack {
 			autoDeleteObjects: true,
 		});
 
-		// ---- Custom domain: certificate + hosted zone ----------------------
-		// CloudFront certificates must be in us-east-1, where this stack is.
-		// DNS validation adds its CNAME records to the zone automatically.
 		const domain = props.domain;
 		let zone: route53.IHostedZone | undefined;
 		let certificate: acm.ICertificate | undefined;
@@ -284,8 +242,7 @@ export class AppStack extends cdk.Stack {
 			});
 		}
 
-		// Redirects www (and the cloudfront.net name) to the domain, and
-		// client-side routes to index.html. See edge/site-request.js.
+		// See edge/site-request.js.
 		const spaRewrite = new cloudfront.Function(this, "SpaRewrite", {
 			runtime: cloudfront.FunctionRuntime.JS_2_0,
 			code: cloudfront.FunctionCode.fromInline(
@@ -296,8 +253,7 @@ export class AppStack extends cdk.Stack {
 			),
 		});
 
-		// strict-origin-when-cross-origin keeps paths (which may carry
-		// secrets, such as share tokens) from reaching other sites.
+		// Paths can carry secrets (share tokens): keep them out of Referer.
 		const csp = [
 			...(props.site?.frameSources?.length
 				? [`frame-src ${props.site.frameSources.join(" ")}`]
@@ -333,8 +289,8 @@ export class AppStack extends cdk.Stack {
 			},
 		);
 
-		// Authorization must be part of the cache key to be forwarded to a
-		// custom origin; TTLs of 0 keep responses effectively uncached.
+		// Authorization is only forwarded if it's in the cache key. TTLs of 0
+		// turn caching off.
 		const apiCachePolicy = new cloudfront.CachePolicy(
 			this,
 			"ApiCachePolicy",
@@ -379,7 +335,7 @@ export class AppStack extends cdk.Stack {
 						cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
 					allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
 					cachePolicy: apiCachePolicy,
-					// Function URLs reject a forwarded viewer Host header.
+					// Function URLs reject a forwarded Host header.
 					originRequestPolicy:
 						cloudfront.OriginRequestPolicy
 							.ALL_VIEWER_EXCEPT_HOST_HEADER,
@@ -396,7 +352,6 @@ export class AppStack extends cdk.Stack {
 			},
 		});
 
-		// ---- DNS: apex + www -> CloudFront (IPv4 and IPv6 aliases) --------
 		if (domain && zone) {
 			const target = route53.RecordTarget.fromAlias(
 				new targets.CloudFrontTarget(this.distribution),
@@ -422,18 +377,13 @@ export class AppStack extends cdk.Stack {
 			? `https://${domain.name}/`
 			: `https://${this.distribution.distributionDomainName}/`;
 
-		// ---- Frontend build -> site bucket ----------------------------------
-		// CDK runs the Vite build during synth (frontend-build.ts). The build
-		// is environment-independent; settings from env/prod.env are written
-		// as /config.json here (vite dev serves env/local.env the same way,
-		// via simplestack/vite).
 		const siteSource = s3deploy.Source.asset(
 			frontendDir,
 			frontendAssetOptions(frontendDir),
 		);
 
-		// 1) Hashed assets first, immutable, never pruned: tabs still running
-		//    the previous build can keep lazy-loading its chunks.
+		// Hashed assets first and never pruned, so open tabs can still load the
+		// previous build's chunks.
 		const siteAssets = new s3deploy.BucketDeployment(this, "SiteAssets", {
 			destinationBucket: this.siteBucket,
 			sources: [siteSource],
@@ -448,14 +398,13 @@ export class AppStack extends cdk.Stack {
 			memoryLimit: 512,
 		});
 
-		// 2) index.html + config.json + other root files, always revalidated,
-		//    then invalidate CloudFront so the new build is served right away.
+		// Then the root files, always revalidated and invalidated.
 		const siteRoot = new s3deploy.BucketDeployment(this, "SiteRoot", {
 			destinationBucket: this.siteBucket,
 			sources: [
 				siteSource,
 				s3deploy.Source.jsonData("config.json", {
-					// Same fields as baseConfig() in vite/index.mjs.
+					// Keep in sync with baseConfig() in vite/index.mjs.
 					apiBaseUrl: API_PREFIX,
 					cognitoAuthority: `https://cognito-idp.${this.region}.amazonaws.com/${cognito.userPoolId}`,
 					cognitoClientId: cognito.clientId,
@@ -491,14 +440,11 @@ export class AppStack extends cdk.Stack {
 		new cdk.CfnOutput(this, "FunctionUrl", { value: fnUrl.url });
 	}
 
-	/**
-	 * Gives the API a DynamoDB table: its name in environment variable
-	 * `envVar`, read/write access, and a stack output.
-	 */
+	/** Gives the API read/write access and the table's name in envVar. */
 	addTable(envVar: string, table: dynamodb.ITableV2 | dynamodb.ITable) {
 		this.api.addEnvironment(envVar, table.tableName);
 		table.grantReadWriteData(this.api);
-		// USERS_TABLE -> output UsersTableName
+		// USERS_TABLE -> UsersTableName
 		const outputId = envVar
 			.toLowerCase()
 			.split(/[^a-z0-9]+/)

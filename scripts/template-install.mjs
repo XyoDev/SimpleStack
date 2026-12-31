@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-// Reinstalls template/'s npm packages so they pick up this checkout's current
-// simplestack. The template depends on it through file: paths with
-// install-links (a copy, not a symlink), and npm keeps an existing copy of
-// the same version, so the old copy is removed first.
+// Reinstalls template/'s npm packages with this checkout's simplestack. npm
+// keeps an existing copy of the same version, so remove it first.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +22,7 @@ for (const dir of [".", "frontend", "infra"]) {
 		{
 			cwd,
 			stdio: "inherit",
-			// npm is npm.cmd on Windows, which needs a shell to run.
+			// npm is npm.cmd on Windows, which needs a shell.
 			shell: process.platform === "win32",
 		},
 	);

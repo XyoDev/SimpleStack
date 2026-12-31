@@ -1,7 +1,3 @@
-/**
- * The signed-out landing page: what the app is, and sign-in. Signed-in users
- * go straight to the home page.
- */
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { googleEnabled, signIn, signInWithGoogle } from "../auth/userManager";

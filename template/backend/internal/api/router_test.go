@@ -18,7 +18,6 @@ import (
 	"example.com/simpleapp/backend/internal/store"
 )
 
-// fakeVerifier accepts tokens of the form "valid:<email>".
 type fakeVerifier struct{}
 
 func (fakeVerifier) Verify(_ context.Context, token string) (*auth.Identity, error) {

@@ -6,27 +6,27 @@ import { loadEnvFile, type EnvSettings } from "./env-file";
 import { resolveVersion } from "./go-build";
 
 export interface SimpleAppOptions {
-	/** Repo root: holds env/, backend/ and frontend/. */
+	/** Holds env/, backend/ and frontend/. */
 	rootDir: string;
-	/** Settings for the App stack beyond what env/<env>.env provides. */
+	/** Beyond what env/<env>.env provides. */
 	appProps?: (
 		settings: EnvSettings,
 	) => Partial<Omit<AppStackProps, "base" | "cognito" | "version">>;
-	/** Builds the Base stack; default `new BaseStack(...)`. Use for a subclass. */
+	/** To use a subclass of BaseStack. */
 	createBaseStack?: (
 		scope: cdk.App,
 		id: string,
 		props: BaseStackProps,
 		settings: EnvSettings,
 	) => BaseStack;
-	/** Builds the App stack; default `new AppStack(...)`. Use for a subclass. */
+	/** To use a subclass of AppStack. */
 	createAppStack?: (
 		scope: cdk.App,
 		id: string,
 		props: AppStackProps,
 		settings: EnvSettings,
 	) => AppStack;
-	/** Passed to cdk.App, e.g. { bundlingStacks: [] } in tests. */
+	/** For tests, e.g. { bundlingStacks: [] }. */
 	appOptions?: cdk.AppProps;
 }
 
@@ -39,20 +39,10 @@ export interface SimpleApp {
 }
 
 /**
- * The CDK app of a SimpleStack project: a Base stack (Cognito) and an App
- * stack (Go API, site, CloudFront), named <APP_NAME>-Base and <APP_NAME>-App.
- *
- * Settings come from env/prod.env (APP_NAME, Cognito IDs, Google client ID,
- * domain, sign-in domain, app URL), so a deploy needs no parameters: `npx cdk deploy --all`.
- *
- * Optional context (-c key=value):
- *   env                     env file to use, default "prod" (env/prod.env)
- *   googleClientSecretName  default "<app>/google-client-secret"
- *   cognitoDomainPrefix     default "<app>-<account>"
- *
- * Synth builds everything: the Go backend (go-build.ts) and the Vite frontend
- * (frontend-build.ts), with the local toolchains or in Docker if they're
- * missing. $VERSION, else the git short SHA, is stamped into the Go binary.
+ * Defines <APP_NAME>-Base and <APP_NAME>-App from env/prod.env. Context (-c
+ * key=value): env (default "prod"), googleClientSecretName (default
+ * "<app>/google-client-secret"), cognitoDomainPrefix (default
+ * "<app>-<account>").
  */
 export function createSimpleApp(options: SimpleAppOptions): SimpleApp {
 	const app = new cdk.App(options.appOptions);
@@ -71,13 +61,11 @@ export function createSimpleApp(options: SimpleAppOptions): SimpleApp {
 	}
 	const slug = appName.toLowerCase();
 
-	// With a custom domain the app URL is known up front: no need to deploy
-	// once to learn the CloudFront name before Cognito can use it as a callback.
 	const appUrl =
 		settings.appUrl ??
 		(settings.domainName && `https://${settings.domainName}/`);
 
-	// Lambda@Edge functions must live in us-east-1, so the whole app does.
+	// Lambda@Edge functions must live in us-east-1.
 	const env = {
 		account: process.env.CDK_DEFAULT_ACCOUNT,
 		region: "us-east-1",
@@ -116,8 +104,7 @@ export function createSimpleApp(options: SimpleAppOptions): SimpleApp {
 		? options.createBaseStack(app, baseId, baseProps, settings)
 		: new BaseStack(app, baseId, baseProps);
 
-	// The App stack needs the concrete pool ID (baked into Lambda@Edge, which
-	// has no env vars), so it waits until the Base outputs are in the env file.
+	// The pool ID is baked into Lambda@Edge, so wait for the Base outputs.
 	let appStack: AppStack | undefined;
 	if (settings.userPoolId && settings.clientId) {
 		const props: AppStackProps = {

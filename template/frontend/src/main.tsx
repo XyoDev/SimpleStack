@@ -13,7 +13,7 @@ import { Login } from "./pages/Login";
 import store from "./redux/store";
 import "./index.css";
 
-// Signed-in pages are code-split, so the landing page loads without MUI.
+// Pages are code-split, so the landing page loads without MUI.
 const router = createBrowserRouter([
 	{ path: "/", element: <Navigate to={HOME_ROUTE} replace /> },
 	{ path: LOGIN_ROUTE, element: <Login /> },

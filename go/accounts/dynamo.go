@@ -10,8 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
 
-// DynamoAPI is the subset of the DynamoDB client the user store uses, so
-// tests can substitute an in-memory fake. *dynamodb.Client implements it.
+// DynamoAPI is what the store uses of *dynamodb.Client, so tests can fake it.
 type DynamoAPI interface {
 	GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
 	PutItem(ctx context.Context, in *dynamodb.PutItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)
@@ -22,8 +21,7 @@ type dynamoStore struct {
 	table  string
 }
 
-// NewDynamo stores users in a DynamoDB table with partition key "email"
-// (string), matching the SQLite primary key.
+// NewDynamo needs a table with partition key "email" (string).
 func NewDynamo(client DynamoAPI, table string) Store {
 	return &dynamoStore{client: client, table: table}
 }

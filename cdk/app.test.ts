@@ -1,5 +1,4 @@
-// Synthesizes the stacks without AWS access or real builds (bundlingStacks:
-// [] skips the Go and Vite bundling). Run: npm test.
+// Synthesizes without AWS access or real builds (bundlingStacks: []).
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -16,7 +15,6 @@ const IDS = {
 	COGNITO_DOMAIN: "https://test.auth.us-east-1.amazoncognito.com",
 };
 
-/** A fake repo: env/prod.env plus empty backend/ and frontend/ dirs. */
 function fakeRepo(env: Record<string, string>): string {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "simplestack-test-"));
 	fs.mkdirSync(path.join(root, "env"));
@@ -66,7 +64,7 @@ test("only the Base stack until the Cognito IDs are set", () => {
 	base.resourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
 	base.hasResourceProperties("AWS::Cognito::UserPoolDomain", {
 		Domain: "demo-dev",
-		// Managed login: needed for the frontend's prompt=login.
+		// Needed for the frontend's prompt=login.
 		ManagedLoginVersion: 2,
 	});
 	base.resourceCountIs("AWS::Cognito::ManagedLoginBranding", 1);
@@ -106,7 +104,6 @@ test("AUTH_DOMAIN_NAME adds a custom sign-in domain next to the prefix one", () 
 		Type: "A",
 		HostedZoneId: "Z123",
 	});
-	// The CognitoDomain output (COGNITO_DOMAIN) is the custom domain.
 	const url = JSON.stringify(t.findOutputs("CognitoDomain"));
 	assert.match(url, /AuthDomain/);
 	assert.doesNotMatch(url, /amazoncognito/);
@@ -151,7 +148,6 @@ test("App stack: API env, edge config, site function", () => {
 	assert.equal(env.STORE, "dynamodb");
 	assert.equal(env.FEATURE_X, "on");
 
-	// The site function has the canonical host and the exempt paths baked in.
 	const [cfFn] = Object.values(t.findResources("AWS::CloudFront::Function"));
 	const code: string = cfFn.Properties.FunctionCode;
 	assert.match(code, /var CANONICAL_HOST = "example.com";/);
@@ -171,7 +167,7 @@ test("edge auth bundle carries the public paths", () => {
 		...noBundling,
 		appProps: () => ({ publicApiPrefixes: ["/api/public/"] }),
 	});
-	// edgeAuthBundle writes into a fresh temp dir; find the newest one.
+	// edgeAuthBundle writes into a fresh temp dir; find the newest.
 	const dirs = fs
 		.readdirSync(os.tmpdir())
 		.filter((d) => d.startsWith("edge-auth-"))
@@ -201,7 +197,6 @@ class TablesStack extends AppStack {
 	}
 }
 
-/** Logical IDs of the API function's versions (the edge function has its own). */
 function versionLogicalIds(t: Template): string[] {
 	return Object.entries(t.findResources("AWS::Lambda::Version"))
 		.filter(([, r]) =>
@@ -226,8 +221,7 @@ test("addTable sets env, grants access, and moves the live version", () => {
 	const policies = JSON.stringify(t.findResources("AWS::IAM::Policy"));
 	assert.match(policies, /dynamodb:PutItem/);
 
-	// Env added after the alias was created must still change the version:
-	// currentVersion is computed at synth, not when it's first read.
+	// Env added after the alias was created must still change the version.
 	const before = versionLogicalIds(Template.fromStack(plain.appStack!));
 	const after = versionLogicalIds(t);
 	assert.equal(before.length, 1);
@@ -279,7 +273,7 @@ test("originSecret: CloudFront sends the header; require also sets the API env",
 	send.resourceCountIs("AWS::SecretsManager::Secret", 1);
 	const [header] = originHeaders(send);
 	assert.equal(header.HeaderName, "X-Origin-Verify");
-	// A dynamic reference, resolved at deploy: the value isn't in the template.
+	// Resolved at deploy: the value isn't in the template.
 	assert.match(JSON.stringify(header.HeaderValue), /resolve:secretsmanager/);
 	assert.equal(lambdaEnv(send).ORIGIN_VERIFY_SECRET, undefined);
 

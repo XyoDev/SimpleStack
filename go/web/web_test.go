@@ -27,7 +27,7 @@ func TestHandleWritesErrors(t *testing.T) {
 		err        error
 		wantStatus int
 		wantMsg    string
-		wantLog    string // substring expected in the log, "" for no log line
+		wantLog    string
 	}{
 		{"bad request", BadRequest("token is required"), 400, "token is required", ""},
 		{"not found", NotFound("User not found"), 404, "User not found", ""},

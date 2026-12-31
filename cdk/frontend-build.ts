@@ -5,14 +5,9 @@ import * as cdk from "aws-cdk-lib";
 import type * as s3assets from "aws-cdk-lib/aws-s3-assets";
 
 /**
- * Builds the Vite frontend as CDK asset bundling: `npm ci && npm run build`,
- * then the contents of dist/ become the asset.
- *
- * Uses the local Node/npm when available (CI: actions/setup-node), otherwise
- * the official node image in Docker (force it with FRONTEND_BUNDLING=docker,
- * like GO_BUNDLING=docker in go-build.ts). The build is environment-independent — runtime
- * settings are delivered as /config.json by the BucketDeployment — so the
- * asset hash is just a fingerprint of the frontend sources.
+ * Builds the frontend with local Node, or in Docker (forced with
+ * FRONTEND_BUNDLING=docker). Settings come from /config.json, so the asset hash
+ * depends only on the sources.
  */
 
 const NODE_IMAGE = "public.ecr.aws/docker/library/node:22";
@@ -24,7 +19,6 @@ const SOURCE_EXCLUDES = [
 	"coverage",
 ];
 
-/** @param frontendDir the Vite project (the directory holding package.json). */
 export function frontendAssetOptions(
 	frontendDir: string,
 ): s3assets.AssetOptions {
@@ -45,8 +39,8 @@ export function frontendAssetOptions(
 				"-c",
 				[
 					"set -euo pipefail",
-					// Build from a copy: the mounted node_modules (if any) may hold
-					// host-platform native binaries (esbuild/rollup) that won't run here.
+					// Build from a copy: node_modules may hold another
+					// platform's binaries.
 					"mkdir -p /tmp/app",
 					"tar -C /asset-input --exclude=./node_modules --exclude=./dist -cf - . | tar -C /tmp/app -xf -",
 					"cd /tmp/app",
@@ -64,7 +58,7 @@ export function frontendAssetOptions(
 
 function localBuild(frontendDir: string, outputDir: string): boolean {
 	if (process.env.FRONTEND_BUNDLING === "docker") return false;
-	// npm is npm.cmd on Windows, which needs a shell to run.
+	// npm is npm.cmd on Windows, which needs a shell.
 	const shell = process.platform === "win32";
 	const run = (args: string[]) =>
 		spawnSync("npm", args, {

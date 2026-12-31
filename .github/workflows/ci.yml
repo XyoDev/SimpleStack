@@ -1,7 +1,5 @@
 name: "CI"
 
-# SimpleStack's own checks: the library (Go module, CDK library, edge
-# functions, presets) and the template app built against it.
 on:
   pull_request:
   push:

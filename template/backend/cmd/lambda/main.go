@@ -1,5 +1,4 @@
-// Command lambda runs the API as an AWS Lambda function behind CloudFront.
-// The CDK AppStack (infra/) builds and deploys it.
+// Command lambda runs the API on AWS Lambda, behind CloudFront.
 package main
 
 import (

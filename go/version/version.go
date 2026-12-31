@@ -1,12 +1,11 @@
-// Package version is stamped at build time via -ldflags: the SimpleStack CDK
-// library (cdk/go-build.ts) sets Version and BuildTime on this package.
+// Package version is stamped at build time by cdk/go-build.ts.
 package version
 
 var (
-	// Version is the git SHA (or "dev" for local builds).
+	// Git SHA.
 	Version = "dev"
-	// BuildTime is an RFC 3339 timestamp.
+	// RFC 3339.
 	BuildTime = ""
-	// Runtime is "lambda" or "server", set by each entry point.
+	// "lambda" or "server", set by each entry point.
 	Runtime = "server"
 )

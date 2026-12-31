@@ -1,15 +1,8 @@
 import * as fs from "node:fs";
 import { parseEnv } from "node:util";
 
-/**
- * Per-environment settings shared by CDK, the Go server and the Vite dev
- * server, read from a dotenv file (env/prod.env, env/local.env).
- */
 export interface EnvSettings {
-	/**
-	 * APP_NAME: names the stacks (<APP_NAME>-Base, <APP_NAME>-App) and tags
-	 * every resource. scripts/deploy.sh reads it too.
-	 */
+	/** Names the stacks and tags every resource. */
 	appName?: string;
 	cognitoRegion: string;
 	userPoolId?: string;
@@ -17,21 +10,17 @@ export interface EnvSettings {
 	cognitoDomain?: string;
 	googleClientId?: string;
 	appUrl?: string;
-	/** Custom domain for the site, e.g. example.com (Route 53 zone must exist). */
+	/** Its Route 53 zone must exist. */
 	domainName?: string;
-	/** Its Route 53 hosted zone ID; looked up from domainName when unset. */
+	/** Looked up from domainName when unset. */
 	hostedZoneId?: string;
-	/**
-	 * AUTH_DOMAIN_NAME: custom sign-in domain in DOMAIN_NAME's zone, such as
-	 * auth.example.com. Empty: sign-in stays on the amazoncognito.com prefix
-	 * domain.
-	 */
+	/** Empty keeps sign-in on the amazoncognito.com domain. */
 	authDomainName?: string;
-	/** Any key in the file, for app-specific settings. Empty values are undefined. */
+	/** For app-specific settings. Empty values are undefined. */
 	get(key: string): string | undefined;
 }
 
-/** Reads a dotenv file. Empty values become undefined. */
+/** Empty values become undefined. */
 export function loadEnvFile(file: string): EnvSettings {
 	const raw = parseEnv(fs.readFileSync(file, "utf8")) as Record<
 		string,

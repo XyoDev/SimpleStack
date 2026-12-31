@@ -6,51 +6,37 @@ import * as cdk from "aws-cdk-lib";
 import type * as s3assets from "aws-cdk-lib/aws-s3-assets";
 
 /**
- * Builds Go binaries from a Go module directory (backend/) as CDK asset bundling.
- *
- * Uses the local Go toolchain when `go` is on PATH (CI: actions/setup-go),
- * otherwise falls back to the official golang image in Docker. Both paths run
- * the same build spec, so outputs are identical.
- *
- * The asset hash is a fingerprint of the Go sources plus the build spec, so an
- * unchanged backend produces the same asset and CloudFormation skips the
- * Lambda / S3 update. The version string stamped into the binary is NOT part
- * of the hash, for the same reason.
+ * Builds Go binaries with local Go, or in Docker (forced with
+ * GO_BUNDLING=docker). The version isn't part of the asset hash, so an
+ * unchanged backend isn't redeployed.
  */
 
-/**
- * Version and BuildTime are stamped into this package (the shared Go module's
- * version package), so every app built with SimpleStack reports them the
- * same way at GET /api/health.
- */
 export const VERSION_PKG = "github.com/XyoDev/SimpleStack/go/version";
 const GO_IMAGE = "public.ecr.aws/docker/library/golang:1.26";
 const SOURCE_EXCLUDES = ["dist", "*.db", "*.db-*", "*_test.go", ".git"];
 
 export interface GoBinary {
-	/** Package to build, relative to backend/ (e.g. ./cmd/lambda). */
+	/** Relative to backend/, e.g. ./cmd/lambda. */
 	pkg: string;
 	goarch: "amd64" | "arm64";
-	/** Output path inside the asset dir. */
+	/** Path inside the asset dir. */
 	out: string;
 	tags?: string[];
 	/**
-	 * Wrap the binary into this zip (via `go tool build-lambda-zip`, which sets
-	 * the exec bit even on Windows) and drop the raw binary. A lone zip in the
-	 * bundling output is used by CDK as the Lambda code as-is.
+	 * Zip the binary here instead. build-lambda-zip sets the exec bit even on
+	 * Windows.
 	 */
 	lambdaZip?: string;
 }
 
 export interface GoAssetSpec {
-	/** The Go module to build from (the directory holding go.mod). */
+	/** Holds go.mod. */
 	backendDir: string;
 	binaries: GoBinary[];
 	version: string;
 	/**
-	 * Optional manifest for the local-server updater: written to each path in
-	 * `manifestPaths` with { version, buildTime, binaries: { <arch>: { key, sha256 } } }.
-	 * `keyPrefix` is prepended to each binary's `out` to form its S3 key.
+	 * For the local-server updater: { version, buildTime, binaries: { <arch>: {
+	 * key, sha256 } } }. keyPrefix + out is the S3 key.
 	 */
 	manifest?: { manifestPaths: string[]; keyPrefix: string };
 }
@@ -103,9 +89,9 @@ const buildArgs = (b: GoBinary, version: string, buildTime: string) => [
 ];
 
 function localBuild(spec: GoAssetSpec, outputDir: string): boolean {
-	if (process.env.GO_BUNDLING === "docker") return false; // force the Docker path
+	if (process.env.GO_BUNDLING === "docker") return false;
 	if (spawnSync("go", ["version"], { stdio: "ignore" }).status !== 0) {
-		return false; // no local Go -> Docker
+		return false;
 	}
 	const buildTime = new Date().toISOString().replace(/\.\d+Z$/, "Z");
 	const shas: Record<string, string> = {};
@@ -174,7 +160,7 @@ function localBuild(spec: GoAssetSpec, outputDir: string): boolean {
 	return true;
 }
 
-/** Same build as localBuild, as a bash script for the Docker fallback. */
+/** Same build as localBuild, for Docker. */
 function dockerScript(spec: GoAssetSpec): string {
 	const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 	const lines = [
@@ -193,7 +179,7 @@ function dockerScript(spec: GoAssetSpec): string {
 			`chmod 755 ${out}`,
 		);
 		if (b.lambdaZip) {
-			// GOARCH/GOOS reset so the zip tool itself runs on the container's arch.
+			// Reset GOARCH/GOOS so the zip tool runs on the container's arch.
 			lines.push(
 				`GOOS= GOARCH= go tool build-lambda-zip -o /asset-output/${b.lambdaZip} ${out}`,
 				`rm ${out}`,
@@ -219,10 +205,7 @@ function dockerScript(spec: GoAssetSpec): string {
 	return lines.join("\n");
 }
 
-/**
- * Version stamped into binaries: $VERSION, else the git short SHA of the repo
- * holding `dir`, else "dev".
- */
+/** $VERSION, else the git short SHA, else "dev". */
 export function resolveVersion(dir: string): string {
 	if (process.env.VERSION) return process.env.VERSION.slice(0, 12);
 	const r = spawnSync("git", ["rev-parse", "--short", "HEAD"], {

@@ -1,13 +1,6 @@
 #!/usr/bin/env node
-// simplestack-dev: runs the app locally: the Go API on :8080 (with
-// env/local.env) and the Vite dev server on :5173, which proxies /api to it.
-// Output from each is prefixed with [backend] or [frontend]. Ctrl+C stops
-// both, and if either one exits the other is stopped too, so a failed backend
-// start doesn't leave a frontend whose API calls all fail.
-//
-// Run from the repo root (`npm run dev` does): it expects backend/,
-// frontend/ and env/local.env there. A Node script rather than `a & b` so it
-// works the same in cmd.exe, PowerShell and bash.
+// Runs the Go API (:8080) and Vite (:5173) from the repo root. If either exits,
+// both stop. A Node script, so it works in every shell.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -32,14 +25,14 @@ if (!existsSync(`${root}env/local.env`)) {
 const services = [
 	{
 		name: "backend",
-		color: 36, // cyan
+		color: 36,
 		cmd: "go",
 		args: ["run", "./cmd/server", "-env", "../env/local.env"],
 		cwd: `${root}backend`,
 	},
 	{
 		name: "frontend",
-		color: 35, // magenta
+		color: 35,
 		cmd: process.execPath,
 		args: [viteBin],
 		cwd: `${root}frontend`,
@@ -56,7 +49,6 @@ function prefix(service) {
 	return useColor ? `\x1b[${service.color}m${label}\x1b[0m` : label;
 }
 
-// Writes a child's output line by line, each line prefixed with its name.
 function pipe(stream, out, tag) {
 	let pending = "";
 	stream.setEncoding("utf8");
@@ -70,8 +62,8 @@ function pipe(stream, out, tag) {
 	});
 }
 
-// `go run` builds a binary and runs it as its own child, so stopping only the
-// `go` process would leave the server holding port 8080. Stop the whole tree.
+// `go run` starts the server as a child, so kill the whole tree or it keeps
+// port 8080.
 function kill(child) {
 	if (child.exitCode !== null || child.signalCode !== null) return;
 	if (isWindows) {

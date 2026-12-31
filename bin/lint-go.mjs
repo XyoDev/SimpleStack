@@ -1,8 +1,6 @@
 #!/usr/bin/env node
-// simplestack-lint-go [dir]: lints a Go module (default: backend/ under the
-// current directory). Fails if any file needs gofmt, then runs `go vet`.
-// A Node script rather than shell so `npm run lint` works the same on
-// Windows (cmd.exe) and in CI.
+// Runs gofmt and `go vet` on a Go module (default: backend/). A Node script, so
+// it works in every shell.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 

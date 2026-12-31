@@ -10,9 +10,7 @@ import (
 
 type sqliteStore struct{ db *sql.DB }
 
-// NewSQLite stores users in the "user" table of db, creating it if needed.
-// The app owns db (and closes it); open it with any database/sql SQLite
-// driver, e.g. modernc.org/sqlite, which keeps builds CGO_ENABLED=0.
+// NewSQLite creates the "user" table if needed. The app opens and closes db.
 func NewSQLite(db *sql.DB) (Store, error) {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS user (
 		email     TEXT PRIMARY KEY,

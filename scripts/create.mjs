@@ -1,17 +1,5 @@
 #!/usr/bin/env node
-// Creates a new project from template/, wired to a released SimpleStack.
-//
-//   node scripts/create.mjs <dir> --name MyApp [--module github.com/me/myapp] [--ref v0.1.0]
-//
-//   --name    APP_NAME: stack names, page title, package names (lowercased).
-//   --module  Go module path prefix; the backend is <module>/backend.
-//             Default example.com/<name, lowercase>.
-//   --ref     SimpleStack release to depend on (npm package, Go module and
-//             reusable workflows). Default: this checkout's package.json
-//             version, as v<version>.
-//
-// The new project's dependencies are not installed: the script prints the
-// commands to run next.
+// Creates a project from template/. Run without arguments for usage.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,8 +46,7 @@ const dest = path.resolve(target);
 if (fs.existsSync(dest) && fs.readdirSync(dest).length > 0)
 	fail(`${dest} exists and is not empty`);
 
-// Never copied: installs, builds, lockfiles (they point at the local
-// checkout), local data and settings.
+// Lockfiles too: they point at the local checkout.
 const SKIP_DIRS = new Set(["node_modules", "dist", "cdk.out", "coverage"]);
 const SKIP_FILES = [
 	/^package-lock\.json$/,
@@ -70,11 +57,9 @@ const SKIP_FILES = [
 ];
 
 const NPM_DEP = `github:XyoDev/SimpleStack#${ref}`;
-// SimpleStack's own exports that contain "SimpleApp": renaming them would
-// import names the library doesn't have (createMyApp in place of
-// createSimpleApp).
+// SimpleStack's own exports, which must not be renamed.
 const LIBRARY_NAMES = ["createSimpleApp", "SimpleAppOptions"];
-// Split on them (the capture keeps them, at odd indices) and rename the rest.
+// The capture keeps the names, at odd indices.
 const LIBRARY_NAME = new RegExp(`\\b(${LIBRARY_NAMES.join("|")})\\b`);
 function renameApp(text) {
 	return text
@@ -107,9 +92,8 @@ function rewrite(rel, text) {
 				/^replace github\.com\/XyoDev\/SimpleStack\/go => .*\n\n?/m,
 				"",
 			)
-			// A tag is pinned here. For a branch or commit there is no version
-			// to write (Go would need its pseudo-version), so the requirement
-			// is dropped and the printed `go get ...@<ref>` adds it.
+			// A branch or commit has no version to write: drop the line, and
+			// the printed `go get` adds it.
 			.replace(
 				/\n\tgithub\.com\/XyoDev\/SimpleStack\/go v0\.0\.0\n/,
 				goVersion
@@ -132,7 +116,7 @@ function copy(from, to, rel = "") {
 		}
 		if (SKIP_FILES.some((re) => re.test(e.name))) continue;
 		const buf = fs.readFileSync(path.join(from, e.name));
-		// go.sum: drop it, `go mod tidy` rebuilds it for the released module.
+		// `go mod tidy` rebuilds it for the released module.
 		if (r === path.join("backend", "go.sum")) continue;
 		const isText = !buf.includes(0);
 		fs.writeFileSync(

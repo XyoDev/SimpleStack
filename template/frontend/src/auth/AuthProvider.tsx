@@ -5,12 +5,6 @@ import { resetUser, setUser } from "../redux/userSlice";
 import { api } from "../services/api";
 import { toAppUser, userManager } from "./userManager";
 
-/**
- * Cognito sign-in:
- *  - returning from the hosted UI (?code=...) -> exchange code, then POST /signup
- *    (upsert, so first-time Google/Cognito users get created)
- *  - existing session on load -> refresh if expired, then POST /login
- */
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
 	const dispatch = useAppDispatch();
 	const [ready, setReady] = useState(false);

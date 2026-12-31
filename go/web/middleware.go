@@ -13,13 +13,12 @@ import (
 
 const userKey = "simplestack.user"
 
-// LoadUser turns a verified token identity into the app's user. Return a
-// *Error (for example Unauthorized("User not found", nil)) to reject the
-// request with that status; any other error is a 500.
+// LoadUser returns the app's user for a verified token. Return a *Error to
+// choose the status; any other error is a 500.
 type LoadUser[U any] func(ctx context.Context, id *auth.Identity) (U, error)
 
-// RequireUser verifies the bearer ID token, loads the user with load, and
-// stores it for CurrentUser. Requests without a valid token get a 401.
+// RequireUser verifies the bearer ID token and stores the loaded user for
+// CurrentUser.
 func RequireUser[U any](v auth.Verifier, load LoadUser[U], log *slog.Logger) gin.HandlerFunc {
 	authenticate := func(c *gin.Context) (U, error) {
 		var zero U
@@ -49,8 +48,7 @@ func RequireUser[U any](v auth.Verifier, load LoadUser[U], log *slog.Logger) gin
 	}
 }
 
-// CurrentUser returns the user RequireUser stored, or the zero value outside
-// a RequireUser route.
+// CurrentUser is the zero value outside a RequireUser route.
 func CurrentUser[U any](c *gin.Context) U {
 	u, _ := c.Get(userKey)
 	user, _ := u.(U)

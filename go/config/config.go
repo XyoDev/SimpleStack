@@ -1,19 +1,5 @@
-// Package config loads the runtime settings every SimpleStack app shares,
-// from environment variables. The same variables are used by the local server
-// and the Lambda function; only their values differ. Per-environment values
-// live in env/local.env and env/prod.env at the repo root (see LoadEnvFile and
-// the CDK AppStack).
-//
-// Apps embed Base in their own config:
-//
-//	type Config struct {
-//		config.Base
-//		UsersTable string
-//	}
-//
-//	func Load() Config {
-//		return Config{Base: config.LoadBase(), UsersTable: os.Getenv("USERS_TABLE")}
-//	}
+// Package config loads the settings every app shares from environment
+// variables. Apps embed Base in their own Config.
 package config
 
 import (
@@ -22,35 +8,26 @@ import (
 )
 
 type Base struct {
-	// Port the local server listens on. Ignored in Lambda.
-	Port string
-	// APIPrefix is the path every route is mounted under. CloudFront routes
-	// /api/* to the Lambda origin, so the prefix is kept end to end.
+	Port      string
 	APIPrefix string
 
 	CognitoRegion     string
 	CognitoUserPoolID string
 	CognitoClientID   string
 
-	// GoogleClientID enables direct Google ID token signup/login
-	// (authProvider "google").
+	// Enables Google ID tokens on signup and login.
 	GoogleClientID string
 
-	// CORSOrigins is a comma separated allow-list. Empty means allow all,
-	// which is only appropriate for local development.
+	// Empty allows every origin (local development only).
 	CORSOrigins []string
 
-	// Store selects the persistence backend: "sqlite" (local server) or
-	// "dynamodb" (Lambda; the CDK AppStack sets it).
-	Store string
-	// SQLitePath is the database file for Store "sqlite".
+	// "sqlite" or "dynamodb"
+	Store      string
 	SQLitePath string
 
-	// Environment is "production" in AWS, "development" by default.
 	Environment string
 }
 
-// LoadBase reads the shared settings from the environment.
 func LoadBase() Base {
 	return Base{
 		Port:              Env("PORT", "8080"),
@@ -68,7 +45,7 @@ func LoadBase() Base {
 
 func (b Base) IsProduction() bool { return b.Environment == "production" }
 
-// Env returns the variable's value, or fallback when it is unset or empty.
+// Env returns fallback when the variable is unset or empty.
 func Env(key, fallback string) string {
 	if v, ok := os.LookupEnv(key); ok && v != "" {
 		return v
@@ -76,7 +53,6 @@ func Env(key, fallback string) string {
 	return fallback
 }
 
-// SplitList splits a comma separated value, dropping empty items.
 func SplitList(v string) []string {
 	var out []string
 	for _, p := range strings.Split(v, ",") {

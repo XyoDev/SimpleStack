@@ -1,25 +1,7 @@
 name: "App deploy (reusable)"
 
-# Builds and deploys every stack of a SimpleStack app with CDK
-# (`simplestack-deploy`). CDK builds the Go backend and the Vite frontend
-# during synth, with the toolchains set up here (no Docker needed).
-#
-# The caller grants `id-token: write` and passes an IAM role ARN the
-# repository can assume through GitHub OIDC:
-#
-#   permissions:
-#     id-token: write
-#     contents: read
-#   jobs:
-#     ci:
-#       uses: XyoDev/SimpleStack/.github/workflows/app-ci.yml@v0.1.0
-#     deploy:
-#       needs: ci
-#       uses: XyoDev/SimpleStack/.github/workflows/app-deploy.yml@v0.1.0
-#       with:
-#         environment: Production
-#       secrets:
-#         deploy-role: ${{ secrets.PROD_DEPLOY_ROLE }}
+# Deploys an app with CDK. The caller grants `id-token: write`: see
+# template/.github/workflows/deploy.yml.
 on:
   workflow_call:
     inputs:
@@ -53,7 +35,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Toolchains for CDK's local bundling (no Docker needed in CI).
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
@@ -85,6 +66,5 @@ jobs:
         shell: bash
         env:
           ENV_NAME: ${{ inputs.env-name }}
-          # PR head SHA when run from a pull request, so the deployed version
-          # matches the commit under review.
+          # On a pull request, the commit under review, not the merge commit.
           VERSION: ${{ github.event.pull_request.head.sha || github.sha }}

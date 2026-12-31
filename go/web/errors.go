@@ -1,6 +1,4 @@
-// Package web holds the Gin plumbing every SimpleStack API shares: an engine
-// with logging and CORS, handlers that return errors, client-safe error
-// responses, the health route, and token-checking middleware.
+// Package web holds the Gin plumbing every app shares.
 package web
 
 import (
@@ -12,8 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Error is an error with an HTTP status and a client-safe message. Err is the
-// underlying cause: it is logged, never sent to the client.
+// Error has a client-safe Message; Err is only logged.
 type Error struct {
 	Status int
 	Msg    string
@@ -48,19 +45,14 @@ func Conflict(msg string) error { return NewError(http.StatusConflict, msg, nil)
 
 func TooLarge(msg string) error { return NewError(http.StatusRequestEntityTooLarge, msg, nil) }
 
-// FailedDependency reports a missing prerequisite, such as an unlinked account.
 func FailedDependency(msg string) error { return NewError(http.StatusFailedDependency, msg, nil) }
 
-// BadGateway reports a failed upstream service. err is logged.
 func BadGateway(msg string, err error) error { return NewError(http.StatusBadGateway, msg, err) }
 
-// HandlerFunc is a Gin handler that reports failures by returning an error
-// instead of writing the error response itself. On success it writes its own
-// response and returns nil.
+// HandlerFunc returns an error instead of writing the error response.
 type HandlerFunc func(*gin.Context) error
 
-// Handle adapts a HandlerFunc to Gin, writing any returned error with
-// WriteError.
+// Handle adapts a HandlerFunc to Gin.
 func Handle(log *slog.Logger, fn HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if err := fn(c); err != nil {
@@ -69,9 +61,8 @@ func Handle(log *slog.Logger, fn HandlerFunc) gin.HandlerFunc {
 	}
 }
 
-// WriteError aborts the request with a JSON {"error": msg} body.
-//   - *Error (also wrapped): its status and message.
-//   - anything else: 500 "Internal error"; the details only go to the log.
+// WriteError sends an *Error's status and message; any other error is a 500
+// with its details only in the log.
 func WriteError(c *gin.Context, log *slog.Logger, err error) {
 	var he *Error
 	if !errors.As(err, &he) {
